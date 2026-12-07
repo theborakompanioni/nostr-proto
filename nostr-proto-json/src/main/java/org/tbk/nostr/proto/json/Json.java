@@ -135,11 +135,7 @@ final class Json {
             }
         }
 
-        @SuppressWarnings("unchecked")
-        List<List<String>> tags = Optional.ofNullable((List<Object>) map.get(eventTagsField.getJsonName()))
-                .orElseGet(Collections::emptyList).stream()
-                .map(it -> (List<String>) it)
-                .toList();
+        List<List<String>> tags = tagListsFromValue(map.get(eventTagsField.getJsonName()));
 
         return event
                 .setId(ByteString.fromHex(String.valueOf(map.get(eventIdField.getJsonName()))))
@@ -182,16 +178,46 @@ final class Json {
             }
         }
 
-        @SuppressWarnings("unchecked")
-        List<List<String>> tags = Optional.ofNullable((List<Object>) map.get(eventTagsField.getJsonName()))
-                .orElseGet(Collections::emptyList).stream()
-                .map(it -> (List<String>) it)
-                .toList();
+        List<List<String>> tags = tagListsFromValue(map.get(eventTagsField.getJsonName()));
         List<TagValue> tagsFromProto = List.copyOf(event.getTagsList());
 
         return event
                 .clearTags()
                 .addAllTags(!tags.isEmpty() ? tagsFromList(tags) : tagsFromProto);
+    }
+
+    /**
+     * Validates the raw JSON value of the {@code tags} property.
+     *
+     * <p>A {@code null} value is treated as an empty list. Otherwise, the value must be an array
+     * of arrays of strings.
+     *
+     * @throws IllegalArgumentException if the value is not an array of arrays of strings
+     */
+    private static List<List<String>> tagListsFromValue(Object value) {
+        if (value == null) {
+            return Collections.emptyList();
+        }
+        String name = eventTagsField.getJsonName();
+        if (!(value instanceof List<?> tags)) {
+            throw new IllegalArgumentException("Expected property '%s' to be an array".formatted(name));
+        }
+
+        List<List<String>> result = new ArrayList<>(tags.size());
+        for (int i = 0; i < tags.size(); i++) {
+            if (!(tags.get(i) instanceof List<?> tag)) {
+                throw new IllegalArgumentException("Expected '%s[%d]' to be an array".formatted(name, i));
+            }
+            List<String> tagValues = new ArrayList<>(tag.size());
+            for (int j = 0; j < tag.size(); j++) {
+                if (!(tag.get(j) instanceof String tagValue)) {
+                    throw new IllegalArgumentException("Expected '%s[%d][%d]' to be a string".formatted(name, i, j));
+                }
+                tagValues.add(tagValue);
+            }
+            result.add(tagValues);
+        }
+        return result;
     }
 
     private static List<TagValue> tagsFromList(List<List<String>> tags) {
