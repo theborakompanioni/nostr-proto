@@ -37,6 +37,8 @@ contacts {
 allprojects {
     // pin exact version as spring might pull in a different (potentially older) protoc runtime dependency
     ext['protobuf-java.version'] = rootProject.libs.versions.protobuf.get()
+    // pin exact version as spring manages an older jackson release than the one used by this project
+    ext['jackson-bom.version'] = rootProject.libs.versions.jackson.get()
 }
 
 allprojects {
@@ -113,6 +115,10 @@ subprojects {
     dependencyManagement {
         imports {
             mavenBom SpringBootPlugin.BOM_COORDINATES
+        }
+        dependencies {
+            // align the version requested by guava, gson and protobuf-java-util (would fail on version conflict otherwise)
+            dependency rootProject.libs.errorprone.annotations.get().toString()
         }
     }
 
