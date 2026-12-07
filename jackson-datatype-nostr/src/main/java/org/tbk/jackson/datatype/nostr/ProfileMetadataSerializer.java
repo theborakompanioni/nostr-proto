@@ -16,6 +16,9 @@ import tools.jackson.databind.ser.std.StdSerializer;
  */
 public class ProfileMetadataSerializer extends StdSerializer<ProfileMetadata> {
 
+    /**
+     * Creates a serializer for {@link ProfileMetadata}.
+     */
     protected ProfileMetadataSerializer() {
         super(ProfileMetadata.class);
     }

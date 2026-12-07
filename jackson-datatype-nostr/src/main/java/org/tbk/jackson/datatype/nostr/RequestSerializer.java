@@ -16,6 +16,9 @@ import tools.jackson.databind.ser.std.StdSerializer;
  */
 public class RequestSerializer extends StdSerializer<Request> {
 
+    /**
+     * Creates a serializer for {@link Request}.
+     */
     protected RequestSerializer() {
         super(Request.class);
     }

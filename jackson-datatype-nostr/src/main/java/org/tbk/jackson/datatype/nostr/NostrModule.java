@@ -21,11 +21,16 @@ import tools.jackson.databind.module.SimpleSerializers;
  *         .addModule(new NostrModule())
  *         .build();
  * }</pre>
- *
- * @see EventSerializer
- * @see EventDeserializer
  */
 public class NostrModule extends JacksonModule {
+
+    /**
+     * Creates the module.
+     */
+    public NostrModule() {
+        super();
+    }
+
     @Override
     public String getModuleName() {
         return "NostrModule";

@@ -72,10 +72,7 @@ final class JsonRequestWriter {
     }
 
     /**
-     * Serializes the given event as JSON.
-     *
-     * @param event an event
-     * @return given event serialized as json
+     * Writes an event as JSON.
      */
     // @VisibleForTesting
     static String toJson(Event event) {
@@ -88,7 +85,7 @@ final class JsonRequestWriter {
     }
 
     /**
-     * Serializes the event for signing; see {@link JsonWriter#toJsonForSigning(EventOrBuilder)}.
+     * Writes an event for signing; see {@link JsonWriter#toJsonForSigning(EventOrBuilder)}.
      */
     static String toJsonForSigning(EventOrBuilder e) {
         return jsonForSigning.composeString()

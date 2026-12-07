@@ -16,6 +16,9 @@ import tools.jackson.databind.deser.std.StdDeserializer;
  */
 public class ResponseDeserializer extends StdDeserializer<Response> {
 
+    /**
+     * Creates a deserializer for {@link Response}.
+     */
     protected ResponseDeserializer() {
         super(Response.class);
     }

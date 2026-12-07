@@ -17,6 +17,9 @@ import tools.jackson.databind.ser.std.StdSerializer;
  */
 public class ResponseSerializer extends StdSerializer<Response> {
 
+    /**
+     * Creates a serializer for {@link Response}.
+     */
     protected ResponseSerializer() {
         super(Response.class);
     }

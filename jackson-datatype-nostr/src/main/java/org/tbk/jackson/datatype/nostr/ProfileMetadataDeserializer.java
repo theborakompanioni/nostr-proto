@@ -15,6 +15,9 @@ import tools.jackson.databind.deser.std.StdDeserializer;
  */
 public class ProfileMetadataDeserializer extends StdDeserializer<ProfileMetadata> {
 
+    /**
+     * Creates a deserializer for {@link ProfileMetadata}.
+     */
     protected ProfileMetadataDeserializer() {
         super(ProfileMetadata.class);
     }

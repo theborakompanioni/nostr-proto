@@ -231,22 +231,7 @@ final class Json {
     }
 
     /**
-     * Returns the event as a map in NIP-01 field order.
-     *
-     * <code>
-     * {
-     * "id": &lt;32-bytes lowercase hex-encoded sha256 of the serialized event data&gt;,
-     * "pubkey": &lt;32-bytes lowercase hex-encoded public key of the event creator&gt;,
-     * "created_at": &lt;unix timestamp in seconds&gt;,
-     * "kind": &lt;integer between 0 and 65535&gt;,
-     * "tags": [
-     * [&lt;arbitrary string&gt;...],
-     * // ...
-     * ],
-     * "content": &lt;arbitrary string&gt;,
-     * "sig": &lt;64-bytes lowercase hex of the signature of the sha256 hash of the serialized event data, which is the same as the "id" field&gt;
-     * }
-     * </code>
+     * Returns the event as a map in NIP-01 property order, with byte fields as lowercase hex.
      */
     static Map<String, Object> eventAsMap(Event val) {
         // Keep the order defined by NIP-01 to make the serialized output deterministic.
@@ -340,19 +325,8 @@ final class Json {
     }
 
     /**
-     * Returns the filter as a map of its set properties.
-     *
-     * <code>
-     * {
-     * "ids": &lt;a list of event ids&gt;,
-     * "authors": &lt;a list of lowercase pubkeys, the pubkey of an event must be one of these&gt;,
-     * "kinds": &lt;a list of a kind numbers&gt;,
-     * "#&lt;single-letter (a-zA-Z)&gt;": &lt;a list of tag values, for #e — a list of event ids, for #p — a list of pubkeys, etc.&gt;,
-     * "since": &lt;an integer unix timestamp in seconds, events must be newer than this to pass&gt;,
-     * "until": &lt;an integer unix timestamp in seconds, events must be older than this to pass&gt;,
-     * "limit": &lt;maximum number of events relays SHOULD return in the initial query&gt;
-     * }
-     * </code>
+     * Returns the filter as a map. Empty lists, zero values and an empty search are omitted;
+     * single-letter tag filters are written as {@code "#<letter>"}.
      */
     static Map<String, Object> filterAsMap(Filter filter) {
         // Keep insertion order to make the serialized output deterministic.

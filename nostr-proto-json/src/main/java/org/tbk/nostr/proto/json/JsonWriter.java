@@ -60,8 +60,7 @@ public final class JsonWriter {
     /**
      * Writes profile metadata.
      *
-     * <p>Only properties set on the message are written; empty strings and {@code false} are
-     * omitted.
+     * <p>Unset properties (empty strings and {@code false}) are omitted.
      *
      * @param val the metadata to write
      * @return the JSON object
@@ -87,7 +86,7 @@ public final class JsonWriter {
      * Writes an event in the canonical form used for signing.
      *
      * <p>The result is the array {@code [0, pubkey, created_at, kind, tags, content]}. Its SHA-256
-     * hash is the event id and the data that gets signed.
+     * hash is the event id, which is what gets signed.
      *
      * <pre>{@code
      * Event event = Event.newBuilder()

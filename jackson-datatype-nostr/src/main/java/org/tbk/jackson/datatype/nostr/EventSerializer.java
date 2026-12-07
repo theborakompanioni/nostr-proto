@@ -16,6 +16,9 @@ import tools.jackson.databind.ser.std.StdSerializer;
  */
 public class EventSerializer extends StdSerializer<Event> {
 
+    /**
+     * Creates a serializer for {@link Event}.
+     */
     protected EventSerializer() {
         super(Event.class);
     }

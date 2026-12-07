@@ -15,6 +15,9 @@ import tools.jackson.databind.deser.std.StdDeserializer;
  */
 public class RequestDeserializer extends StdDeserializer<Request> {
 
+    /**
+     * Creates a deserializer for {@link Request}.
+     */
     protected RequestDeserializer() {
         super(Request.class);
     }

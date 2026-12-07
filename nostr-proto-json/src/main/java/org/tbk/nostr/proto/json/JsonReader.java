@@ -8,15 +8,13 @@ import org.tbk.nostr.proto.Response;
 /**
  * Reads NIP-01 messages from JSON.
  *
- * <p>The methods operate on the generated protobuf types and return the parsed message:
- *
  * <pre>{@code
  * Request request = JsonReader.fromJson("""
  *         ["REQ", "subscription_id", {"kinds": [1], "limit": 10}]
  *         """, Request.newBuilder());
  * }</pre>
  *
- * <p>Invalid JSON is rejected by the underlying parser with an unchecked exception.
+ * <p>Malformed JSON throws an unchecked exception from the JSON parser.
  *
  * @see JsonWriter
  * @see <a href="https://github.com/nostr-protocol/nips/blob/master/01.md">NIP-01</a>
@@ -60,7 +58,8 @@ public final class JsonReader {
     /**
      * Reads profile metadata, the content of a kind {@code 0} event.
      *
-     * <p>Unknown properties are ignored.
+     * <p>Properties missing from the JSON keep their value on the builder. Unknown properties are
+     * ignored.
      *
      * @param val      the JSON object
      * @param metadata the builder to populate
@@ -74,11 +73,10 @@ public final class JsonReader {
     /**
      * Reads a complete event.
      *
-     * <p>All event properties are required. Use {@link #fromJsonPartial(String, Event.Builder)} to
-     * read an event with missing properties.
+     * <p>All properties are required; use {@link #fromJsonPartial(String, Event.Builder)} otherwise.
      *
-     * <p>The event is merged into the given builder: properties are overwritten, while tags are
-     * appended to any tags already on the builder. Pass a new builder to read the event as-is.
+     * <p>The event is merged into the builder: properties are overwritten, but tags are appended
+     * to existing ones. Pass a new builder to read the event as-is.
      *
      * @param val   the JSON event
      * @param event the builder to populate
@@ -90,11 +88,11 @@ public final class JsonReader {
     }
 
     /**
-     * Reads an event that may contain only a subset of its properties.
+     * Reads an event that may lack some properties.
      *
-     * <p>Properties missing from the JSON keep their current value on the builder. A missing or
-     * empty {@code tags} property keeps the tags on the builder, while a non-empty array replaces
-     * them. Unknown properties are ignored.
+     * <p>Properties missing from the JSON keep their value on the builder. Missing or empty
+     * {@code tags} keep the builder's tags; a non-empty array replaces them. Unknown properties are
+     * ignored.
      *
      * @param val   the JSON event
      * @param event the builder to populate

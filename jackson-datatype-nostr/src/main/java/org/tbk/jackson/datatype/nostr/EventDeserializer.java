@@ -15,6 +15,9 @@ import tools.jackson.databind.deser.std.StdDeserializer;
  */
 public class EventDeserializer extends StdDeserializer<Event> {
 
+    /**
+     * Creates a deserializer for {@link Event}.
+     */
     protected EventDeserializer() {
         super(Event.class);
     }
