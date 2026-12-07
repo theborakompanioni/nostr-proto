@@ -77,6 +77,9 @@ public final class JsonReader {
      * <p>All event properties are required. Use {@link #fromJsonPartial(String, Event.Builder)} to
      * read an event with missing properties.
      *
+     * <p>The event is merged into the given builder: properties are overwritten, while tags are
+     * appended to any tags already on the builder. Pass a new builder to read the event as-is.
+     *
      * @param val   the JSON event
      * @param event the builder to populate
      * @return the parsed event
