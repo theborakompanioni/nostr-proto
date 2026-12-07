@@ -89,9 +89,9 @@ public final class JsonReader {
     /**
      * Reads an event that may contain only a subset of its properties.
      *
-     * <p>Properties missing from the JSON keep their current value on the builder. A missing
-     * {@code tags} property keeps the tags on the builder, while an empty array clears them.
-     * Unknown properties are ignored.
+     * <p>Properties missing from the JSON keep their current value on the builder. A missing or
+     * empty {@code tags} property keeps the tags on the builder, while a non-empty array replaces
+     * them. Unknown properties are ignored.
      *
      * @param val   the JSON event
      * @param event the builder to populate
