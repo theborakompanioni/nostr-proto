@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.tbk.nostr.proto.json.Json.json;
-import static org.tbk.nostr.proto.json.Json.jsonForSigning;
 
 /**
  * Writes NIP-01 client messages as JSON.
@@ -40,7 +39,14 @@ final class JsonRequestWriter {
 
         Map<FieldDescriptor, Object> allFields = val.getAllFields();
         for (Map.Entry<FieldDescriptor, Object> entry : allFields.entrySet()) {
-            builder.putObject(entry.getKey().getJsonName(), entry.getValue());
+            if (entry.getValue() instanceof Birthday birthday) {
+                ObjectComposer<ObjectComposer<JSONComposer<String>>> birthdayObject =
+                        builder.startObjectProperty(entry.getKey().getJsonName());
+                birthday.getAllFields().forEach((field, value) -> birthdayObject.putObject(field.getJsonName(), value));
+                birthdayObject.end();
+            } else {
+                builder.putObject(entry.getKey().getJsonName(), entry.getValue());
+            }
         }
         return builder.end().finish();
     }
@@ -50,7 +56,7 @@ final class JsonRequestWriter {
                 .composeString()
                 .startArray()
                 .add("CLOSE")
-                .add(val.getId())
+                .add(Json.checkSubscriptionId(val.getId()))
                 .end()
                 .finish();
     }
@@ -88,16 +94,57 @@ final class JsonRequestWriter {
      * Writes an event for signing; see {@link JsonWriter#toJsonForSigning(EventOrBuilder)}.
      */
     static String toJsonForSigning(EventOrBuilder e) {
-        return jsonForSigning.composeString()
-                .startArray()
-                .add(0)
-                .add(HexFormat.of().formatHex(e.getPubkey().toByteArray()))
-                .add(e.getCreatedAt())
-                .add(e.getKind())
-                .addPOJO(Json.listFromTags(e.getTagsList()))
-                .add(e.getContent())
-                .end()
-                .finish();
+        // Written by hand: the event id depends on the exact bytes, so escaping must match other
+        // implementations (e.g. JSON.stringify), which the JSON library does not guarantee.
+        StringBuilder sb = new StringBuilder(128 + e.getContent().length());
+        sb.append("[0,");
+        appendJsonString(sb, HexFormat.of().formatHex(e.getPubkey().toByteArray()));
+        sb.append(',').append(Long.toUnsignedString(e.getCreatedAt()));
+        sb.append(',').append(Integer.toUnsignedString(e.getKind()));
+        sb.append(",[");
+        for (int i = 0; i < e.getTagsCount(); i++) {
+            TagValue tag = e.getTags(i);
+            sb.append(i == 0 ? "[" : ",[");
+            appendJsonString(sb, tag.getName());
+            for (String value : tag.getValuesList()) {
+                sb.append(',');
+                appendJsonString(sb, value);
+            }
+            sb.append(']');
+        }
+        sb.append("],");
+        appendJsonString(sb, e.getContent());
+        return sb.append(']').toString();
+    }
+
+    /**
+     * Appends a JSON string as required by NIP-01 for event serialization: {@code "}, {@code \},
+     * {@code \n}, {@code \r}, {@code \t}, {@code \b} and {@code \f} use their short escapes, other
+     * control characters use lowercase hex escapes (e.g. backslash-{@code u001f}), and all other
+     * characters are verbatim.
+     */
+    private static void appendJsonString(StringBuilder sb, String value) {
+        sb.append('"');
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                case '\b' -> sb.append("\\b");
+                case '\f' -> sb.append("\\f");
+                default -> {
+                    if (c < 0x20) {
+                        sb.append("\\u00").append(Character.forDigit(c >> 4, 16)).append(Character.forDigit(c & 0xF, 16));
+                    } else {
+                        sb.append(c);
+                    }
+                }
+            }
+        }
+        sb.append('"');
     }
 
     private static String toJsonWithEvent(String cmd, Event event) {
@@ -111,11 +158,14 @@ final class JsonRequestWriter {
     }
 
     private static String toJsonWithSubscriptionIdAndFilter(String cmd, String subscriptionId, List<Filter> filters) {
+        if (filters.isEmpty()) {
+            throw new IllegalArgumentException("Expected at least one filter");
+        }
         ArrayComposer<JSONComposer<String>> arrayComposer = json
                 .composeString()
                 .startArray()
                 .add(cmd)
-                .add(subscriptionId);
+                .add(Json.checkSubscriptionId(subscriptionId));
 
         for (Filter it : filters) {
             arrayComposer.addPOJO(Json.filterAsMap(it));

@@ -214,4 +214,42 @@ class JsonResponseWriterTest {
 
         assertThat(e.getMessage(), is("Kind not set"));
     }
+
+    @Test
+    void itShouldWriteOkResponseWithParams() {
+        String json = JsonWriter.toJson(Response.newBuilder()
+                .setOk(OkResponse.newBuilder()
+                        .setEventId(ByteString.fromHex("b1a649ebe8b435ec71d3784793f3bbf4b93e64e17568a741aecd4c7ddeafce30"))
+                        .setSuccess(false)
+                        .setMessage("rate-limited: slow down there chief")
+                        .setParams("1000"))
+                .build());
+
+        assertThat(json, is("[\"OK\",\"b1a649ebe8b435ec71d3784793f3bbf4b93e64e17568a741aecd4c7ddeafce30\",false,\"rate-limited: slow down there chief\",\"1000\"]"));
+    }
+
+    @Test
+    void itShouldWriteClosedResponseWithParams() {
+        String json = JsonWriter.toJson(Response.newBuilder()
+                .setClosed(ClosedResponse.newBuilder()
+                        .setSubscriptionId("sub1")
+                        .setMessage("rate-limited: slow down there chief")
+                        .setParams("2500"))
+                .build());
+
+        assertThat(json, is("[\"CLOSED\",\"sub1\",\"rate-limited: slow down there chief\",\"2500\"]"));
+    }
+
+    @Test
+    void itShouldWriteCountResponseWithHll() {
+        String json = JsonWriter.toJson(Response.newBuilder()
+                .setCount(CountResponse.newBuilder()
+                        .setSubscriptionId("sub1")
+                        .setResult(CountResult.newBuilder()
+                                .setCount(5)
+                                .setHll(ByteString.fromHex("0a0b0c"))))
+                .build());
+
+        assertThat(json, is("[\"COUNT\",\"sub1\",{\"count\":5,\"approximate\":false,\"hll\":\"0a0b0c\"}]"));
+    }
 }

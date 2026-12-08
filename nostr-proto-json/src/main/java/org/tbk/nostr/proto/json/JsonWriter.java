@@ -37,7 +37,7 @@ public final class JsonWriter {
      *
      * @param val the message to write
      * @return the JSON message
-     * @throws IllegalArgumentException if no message kind is set
+     * @throws IllegalArgumentException if no message kind is set or the subscription id is invalid
      */
     public static String toJson(Response val) {
         return JsonResponseWriter.toJson(val);
@@ -51,7 +51,8 @@ public final class JsonWriter {
      *
      * @param val the message to write
      * @return the JSON message
-     * @throws IllegalArgumentException if no message kind is set
+     * @throws IllegalArgumentException if no message kind is set, the subscription id is invalid
+     *                                  or a {@code REQ}/{@code COUNT} has no filter
      */
     public static String toJson(Request val) {
         return JsonRequestWriter.toJson(val);

@@ -29,7 +29,7 @@ final class JsonResponseReader {
                     if (array.length < 3) {
                         throw new IllegalArgumentException("Could not parse passed arg");
                     }
-                    String subscriptionId = String.valueOf(array[1]);
+                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
                     Map<String, Object> eventMap = Json.asJsonObject(array[2], "event");
                     yield response.setEvent(EventResponse.newBuilder()
                                     .setSubscriptionId(subscriptionId)
@@ -44,13 +44,16 @@ final class JsonResponseReader {
                     }
 
                     String eventId = String.valueOf(array[1]);
-                    boolean success = Boolean.parseBoolean(String.valueOf(array[2]));
+                    if (!(array[2] instanceof Boolean success)) {
+                        throw new IllegalArgumentException("Expected OK success to be a boolean");
+                    }
                     String message = String.valueOf(array[3]);
 
                     yield response.setOk(OkResponse.newBuilder()
                                     .setEventId(ByteString.fromHex(eventId))
                                     .setSuccess(success)
                                     .setMessage(message)
+                                    .setParams(paramsFrom(array, 4))
                                     .build())
                             .build();
                 }
@@ -59,7 +62,7 @@ final class JsonResponseReader {
                     if (array.length < 2) {
                         throw new IllegalArgumentException("Could not parse passed arg");
                     }
-                    String subscriptionId = String.valueOf(array[1]);
+                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
                     yield response.setEose(EoseResponse.newBuilder()
                                     .setSubscriptionId(subscriptionId)
                                     .build())
@@ -70,11 +73,12 @@ final class JsonResponseReader {
                     if (array.length < 3) {
                         throw new IllegalArgumentException("Could not parse passed arg");
                     }
-                    String subscriptionId = String.valueOf(array[1]);
+                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
                     String message = String.valueOf(array[2]);
                     yield response.setClosed(ClosedResponse.newBuilder()
                                     .setSubscriptionId(subscriptionId)
                                     .setMessage(message)
+                                    .setParams(paramsFrom(array, 3))
                                     .build())
                             .build();
                 }
@@ -94,7 +98,7 @@ final class JsonResponseReader {
                     if (array.length < 3) {
                         throw new IllegalArgumentException("Could not parse passed arg");
                     }
-                    String subscriptionId = String.valueOf(array[1]);
+                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
                     Map<String, Object> countMap = Json.asJsonObject(array[2], "count result");
                     yield response.setCount(CountResponse.newBuilder()
                                     .setSubscriptionId(subscriptionId)
@@ -123,14 +127,31 @@ final class JsonResponseReader {
         return metadataFromMap(Json.mapFrom(val), metadata);
     }
 
+    /**
+     * Returns the optional {@code params} of an {@code OK} or {@code CLOSED} message, or an empty
+     * string if absent. NIP-01 defines it as a stringified value; other values are converted.
+     */
+    private static String paramsFrom(Object[] array, int index) {
+        if (array.length <= index || array[index] == null) {
+            return "";
+        }
+        return String.valueOf(array[index]);
+    }
+
     private static CountResult countFromMap(Map<String, Object> map, CountResult.Builder builder) {
         Descriptors.Descriptor descriptor = builder.getDescriptorForType();
         Descriptors.FieldDescriptor countField = descriptor.findFieldByNumber(CountResult.COUNT_FIELD_NUMBER);
         Descriptors.FieldDescriptor approximateField = descriptor.findFieldByNumber(CountResult.APPROXIMATE_FIELD_NUMBER);
+        Descriptors.FieldDescriptor hllField = descriptor.findFieldByNumber(CountResult.HLL_FIELD_NUMBER);
 
         Object count = map.get(countField.getJsonName());
         if (count == null) {
             throw new IllegalArgumentException("Missing property '%s'".formatted(countField.getJsonName()));
+        }
+
+        Object hll = map.get(hllField.getJsonName());
+        if (hll != null) {
+            builder.setHll(ByteString.fromHex(String.valueOf(hll)));
         }
 
         return builder
@@ -144,7 +165,14 @@ final class JsonResponseReader {
             Object value = map.get(field.getJsonName());
             // metadata is free-form user content: a missing, null or mistyped property
             // keeps the current value on the builder instead of failing the whole profile
-            if (hasMetadataValueType(field, value)) {
+            if (field.getJavaType() == Descriptors.FieldDescriptor.JavaType.MESSAGE) {
+                if (!field.getMessageType().equals(Birthday.getDescriptor())) {
+                    throw new IllegalStateException("Unsupported metadata type: " + field.getMessageType().getFullName());
+                }
+                if (value instanceof Map<?, ?> birthday) {
+                    builder.setField(field, birthdayFromMap(birthday));
+                }
+            } else if (hasMetadataValueType(field, value)) {
                 builder.setField(field, value);
             }
         }
@@ -158,5 +186,19 @@ final class JsonResponseReader {
             case BOOLEAN -> value instanceof Boolean;
             default -> throw new IllegalStateException("Unsupported metadata type: " + field.getJavaType());
         };
+    }
+
+    /**
+     * Reads a NIP-24 birthday leniently: each part is optional, and parts that are not
+     * non-negative integers are ignored.
+     */
+    private static Birthday birthdayFromMap(Map<?, ?> map) {
+        Birthday.Builder birthday = Birthday.newBuilder();
+        for (Descriptors.FieldDescriptor field : Birthday.getDescriptor().getFields()) {
+            if (map.get(field.getJsonName()) instanceof Integer value && value >= 0) {
+                birthday.setField(field, value);
+            }
+        }
+        return birthday.build();
     }
 }

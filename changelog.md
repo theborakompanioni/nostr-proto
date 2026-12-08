@@ -5,13 +5,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Breaking
+- Reject empty tags (`[]`) instead of silently dropping them, which changed the event id
+- Validate subscription ids (non-empty string of at most 64 characters) when reading and writing
+- Reject `REQ` and `COUNT` requests without filters when writing
+- Reject `OK` messages whose success value is not a boolean
+- Write `since`, `until` and `limit` whenever they are set, including `0` (`limit: 0` means no stored events)
+- Wrap `ids`, `authors` and `kinds` of `Filter` in `IdList`/`KindList` messages so an empty list can be told apart from an absent one (e.g. `setIds(IdList.newBuilder().addValues(id))` instead of `addIds(id)`); field numbers 1-3 are reserved
+- Keep multi-letter tag filters (e.g. `#alt`) instead of dropping them; treat `"#e": null` as absent
+
 ### Added
 - Document JSON and Jackson usage in the README
+- Document the supported NIPs, pinned to a specific commit
+- `params` of `OK` and `CLOSED` messages
+- `hll` of `COUNT` responses (NIP-45)
+- `birthday` profile metadata field (NIP-24)
 
 ### Changed
 - Serialize event and filter JSON in a deterministic order
 
 ### Fixed
+- Serialize events for signing with lowercase escapes for control characters, matching other implementations
+- Report malformed tags with an `IllegalArgumentException`
+- Read profile metadata leniently: `null` and mistyped properties keep the builder's value
 - Parse all filters in `COUNT` requests
 - Run Checkstyle and SpotBugs when scheduled and write reports to the expected directory
 - Reject trailing content after JSON messages

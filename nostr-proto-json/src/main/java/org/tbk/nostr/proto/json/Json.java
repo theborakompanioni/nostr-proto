@@ -5,6 +5,8 @@ import com.google.protobuf.Descriptors;
 import com.google.protobuf.Descriptors.FieldDescriptor;
 import org.tbk.nostr.proto.Event;
 import org.tbk.nostr.proto.Filter;
+import org.tbk.nostr.proto.IdList;
+import org.tbk.nostr.proto.KindList;
 import org.tbk.nostr.proto.TagFilter;
 import org.tbk.nostr.proto.TagValue;
 import tools.jackson.jr.ob.JSON;
@@ -35,9 +37,6 @@ final class Json {
     static final JSON jsonPretty = json
             .with(JSON.Feature.PRETTY_PRINT_OUTPUT);
 
-    static final JSON jsonForSigning = json
-            .without(JSON.Feature.PRETTY_PRINT_OUTPUT);
-
     static Object[] arrayFrom(String val) {
         Object[] array = json.arrayFrom(val);
         assertNoTrailingContent(val);
@@ -48,6 +47,34 @@ final class Json {
         Map<String, Object> map = json.mapFrom(val);
         assertNoTrailingContent(val);
         return map;
+    }
+
+    /**
+     * Returns the subscription id; NIP-01 requires a non-empty string of at most 64 characters.
+     *
+     * @throws IllegalArgumentException if the value is not a valid subscription id
+     */
+    static String subscriptionIdFrom(Object value) {
+        if (value instanceof String id) {
+            return checkSubscriptionId(id);
+        }
+        throw invalidSubscriptionId();
+    }
+
+    /**
+     * Checks the subscription id; NIP-01 requires a non-empty string of at most 64 characters.
+     *
+     * @throws IllegalArgumentException if the subscription id is invalid
+     */
+    static String checkSubscriptionId(String id) {
+        if (id.isEmpty() || id.length() > 64) {
+            throw invalidSubscriptionId();
+        }
+        return id;
+    }
+
+    private static IllegalArgumentException invalidSubscriptionId() {
+        return new IllegalArgumentException("Expected subscription id to be a non-empty string of at most 64 characters");
     }
 
     static Map<String, Object> asJsonObject(Object value, String description) {
@@ -190,9 +217,9 @@ final class Json {
      * Validates the raw JSON value of the {@code tags} property.
      *
      * <p>A {@code null} value is treated as an empty list. Otherwise, the value must be an array
-     * of arrays of strings.
+     * of non-empty arrays of strings.
      *
-     * @throws IllegalArgumentException if the value is not an array of arrays of strings
+     * @throws IllegalArgumentException if the value is not an array of non-empty arrays of strings
      */
     private static List<List<String>> tagListsFromValue(Object value) {
         if (value == null) {
@@ -208,6 +235,10 @@ final class Json {
             if (!(tags.get(i) instanceof List<?> tag)) {
                 throw new IllegalArgumentException("Expected '%s[%d]' to be an array".formatted(name, i));
             }
+            if (tag.isEmpty()) {
+                // NIP-01: a tag is an array of one or more strings
+                throw new IllegalArgumentException("Expected '%s[%d]' to contain at least one string".formatted(name, i));
+            }
             List<String> tagValues = new ArrayList<>(tag.size());
             for (int j = 0; j < tag.size(); j++) {
                 if (!(tag.get(j) instanceof String tagValue)) {
@@ -222,7 +253,6 @@ final class Json {
 
     private static List<TagValue> tagsFromList(List<List<String>> tags) {
         return tags.stream()
-                .filter(it -> !it.isEmpty())
                 .map(it -> TagValue.newBuilder()
                         .setName(it.getFirst())
                         .addAllValues(it.stream().skip(1).toList())
@@ -254,42 +284,40 @@ final class Json {
     }
 
     static Filter filterFromMap(Map<String, Object> map, Filter.Builder builder) {
+        // NIP-01: an empty list must not be treated as if it were absent, so a present list is
+        // always set (even if empty) and an absent or null one is left unset.
         @SuppressWarnings("unchecked")
-        List<ByteString> ids = Optional.ofNullable((List<Object>) map.get(filterIdsField.getJsonName()))
-                .orElseGet(Collections::emptyList).stream()
-                .map(String::valueOf)
-                .distinct()
-                .map(ByteString::fromHex)
-                .toList();
+        Optional<IdList> ids = Optional.ofNullable((List<Object>) map.get(filterIdsField.getJsonName()))
+                .map(Json::idListFrom);
 
         @SuppressWarnings("unchecked")
-        List<ByteString> authors = Optional.ofNullable((List<Object>) map.get(filterAuthorsField.getJsonName()))
-                .orElseGet(Collections::emptyList).stream()
-                .map(String::valueOf)
-                .distinct()
-                .map(ByteString::fromHex)
-                .toList();
+        Optional<IdList> authors = Optional.ofNullable((List<Object>) map.get(filterAuthorsField.getJsonName()))
+                .map(Json::idListFrom);
 
         @SuppressWarnings("unchecked")
-        List<Integer> kinds = Optional.ofNullable((List<Object>) map.get(filterKindsField.getJsonName()))
-                .orElseGet(Collections::emptyList).stream()
-                .map(String::valueOf)
-                .map(Integer::parseInt)
-                .distinct()
-                .collect(Collectors.toList());
+        Optional<KindList> kinds = Optional.ofNullable((List<Object>) map.get(filterKindsField.getJsonName()))
+                .map(list -> KindList.newBuilder()
+                        .addAllValues(list.stream()
+                                .map(String::valueOf)
+                                .map(Integer::parseInt)
+                                .distinct()
+                                .toList())
+                        .build());
 
-        List<TagFilter> singleLetterTags = map.entrySet().stream()
-                .filter(entry -> entry.getKey().matches("#[a-zA-Z]"))
+        // NIP-01 only indexes single-letter tags, but other tag filters are kept as well: silently
+        // dropping a condition would make the filter match more events than requested.
+        List<TagFilter> tagFilters = map.entrySet().stream()
+                .filter(entry -> entry.getKey().length() > 1 && entry.getKey().startsWith("#"))
+                .filter(entry -> entry.getValue() != null)
                 .map(entry -> {
                     @SuppressWarnings("unchecked")
-                    List<String> tagValues = Optional.ofNullable((List<Object>) entry.getValue())
-                            .orElseGet(Collections::emptyList).stream()
+                    List<String> tagValues = ((List<Object>) entry.getValue()).stream()
                             .map(String::valueOf)
                             .distinct()
                             .collect(Collectors.toList());
 
                     return TagFilter.newBuilder()
-                            .setName(String.valueOf(entry.getKey().charAt(1)))
+                            .setName(entry.getKey().substring(1))
                             .addAllValues(tagValues)
                             .build();
                 }).distinct()
@@ -310,12 +338,11 @@ final class Json {
         Optional<String> search = Optional.ofNullable(map.get(filterSearchField.getJsonName()))
                 .map(String::valueOf);
 
-        Filter.Builder filterBuilder = builder
-                .addAllIds(ids)
-                .addAllAuthors(authors)
-                .addAllKinds(kinds)
-                .addAllTags(singleLetterTags);
+        Filter.Builder filterBuilder = builder.addAllTags(tagFilters);
 
+        ids.ifPresent(it -> filterBuilder.setIds(it));
+        authors.ifPresent(it -> filterBuilder.setAuthors(it));
+        kinds.ifPresent(it -> filterBuilder.setKinds(it));
         since.ifPresent(filterBuilder::setSince);
         until.ifPresent(filterBuilder::setUntil);
         limit.ifPresent(filterBuilder::setLimit);
@@ -325,46 +352,43 @@ final class Json {
     }
 
     /**
-     * Returns the filter as a map. Empty lists, zero values and an empty search are omitted;
-     * single-letter tag filters are written as {@code "#<letter>"}.
+     * Returns the filter as a map. Unset lists and {@code since}/{@code until}/{@code limit} and an
+     * empty search are omitted; lists that are set are written even if empty; tag filters are
+     * written as {@code "#<name>"}.
      */
     static Map<String, Object> filterAsMap(Filter filter) {
         // Keep insertion order to make the serialized output deterministic.
         Map<String, Object> builder = new LinkedHashMap<>();
 
-        if (!filter.getIdsList().isEmpty()) {
-            builder.put(filterIdsField.getJsonName(), filter.getIdsList()
-                    .stream().map(it -> HexFormat.of().formatHex(it.toByteArray()))
-                    .toList());
+        if (filter.hasIds()) {
+            builder.put(filterIdsField.getJsonName(), hexListOf(filter.getIds()));
         }
-        if (!filter.getAuthorsList().isEmpty()) {
-            builder.put(filterAuthorsField.getJsonName(), filter.getAuthorsList().stream()
-                    .map(it -> HexFormat.of().formatHex(it.toByteArray()))
-                    .toList());
+        if (filter.hasAuthors()) {
+            builder.put(filterAuthorsField.getJsonName(), hexListOf(filter.getAuthors()));
         }
-        if (!filter.getKindsList().isEmpty()) {
-            builder.put(filterKindsField.getJsonName(), filter.getKindsList());
+        if (filter.hasKinds()) {
+            builder.put(filterKindsField.getJsonName(), filter.getKinds().getValuesList());
         }
 
         // Preserve the order in which tags (and their values) were added.
-        Map<String, Set<String>> singleLetterTags = new LinkedHashMap<>();
+        Map<String, Set<String>> tagFilters = new LinkedHashMap<>();
         for (TagFilter tag : filter.getTagsList()) {
-            if (tag.getName().length() == 1) {
-                singleLetterTags
+            if (!tag.getName().isEmpty()) {
+                tagFilters
                         .computeIfAbsent(tag.getName(), key -> new LinkedHashSet<>())
                         .addAll(tag.getValuesList());
             }
         }
 
-        singleLetterTags.forEach((key, value) -> builder.put("#%s".formatted(key), value));
+        tagFilters.forEach((key, value) -> builder.put("#%s".formatted(key), value));
 
-        if (filter.getSince() > 0L) {
+        if (filter.hasSince()) {
             builder.put(filterSinceField.getJsonName(), filter.getSince());
         }
-        if (filter.getUntil() > 0L) {
+        if (filter.hasUntil()) {
             builder.put(filterUntilField.getJsonName(), filter.getUntil());
         }
-        if (filter.getLimit() > 0L) {
+        if (filter.hasLimit()) {
             builder.put(filterLimitField.getJsonName(), filter.getLimit());
         }
         if (!filter.getSearch().isEmpty()) {
@@ -374,6 +398,21 @@ final class Json {
         return Collections.unmodifiableMap(builder);
     }
 
+    private static IdList idListFrom(List<Object> list) {
+        return IdList.newBuilder()
+                .addAllValues(list.stream()
+                        .map(String::valueOf)
+                        .distinct()
+                        .map(ByteString::fromHex)
+                        .toList())
+                .build();
+    }
+
+    private static List<String> hexListOf(IdList list) {
+        return list.getValuesList().stream()
+                .map(it -> HexFormat.of().formatHex(it.toByteArray()))
+                .toList();
+    }
 
     static String toJsonArray(JSON json, String... values) {
         ArrayComposer<JSONComposer<String>> arrayComposer = json

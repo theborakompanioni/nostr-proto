@@ -38,6 +38,8 @@ class JsonReaderInvalidTagsTest {
             "[ [ \"e\", null ] ]",
             "[ [ \"e\", [ \"nested\" ] ] ]",
             "[ [ \"e\", { } ] ]",
+            "[ [ ] ]",
+            "[ [ \"e\" ], [ ] ]",
     })
     void itShouldFailToReadEventWithInvalidTags(String tags) {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
@@ -62,6 +64,8 @@ class JsonReaderInvalidTagsTest {
             "[ [ \"e\", null ] ]",
             "[ [ \"e\", [ \"nested\" ] ] ]",
             "[ [ \"e\", { } ] ]",
+            "[ [ ] ]",
+            "[ [ \"e\" ], [ ] ]",
     })
     void itShouldFailToReadPartialEventWithInvalidTags(String tags) {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,

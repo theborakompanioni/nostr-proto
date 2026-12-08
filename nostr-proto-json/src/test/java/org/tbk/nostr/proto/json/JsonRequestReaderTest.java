@@ -94,10 +94,11 @@ class JsonRequestReaderTest {
         assertThat(request.getReq(), is(ReqRequest.newBuilder()
                 .setId("subscription_id")
                 .addFilters(Filter.newBuilder()
-                        .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                        .setIds(IdList.newBuilder()
+                                .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36")))
                         .build())
                 .addFilters(Filter.newBuilder()
-                        .addAllKinds(List.of(1, 2, 21))
+                        .setKinds(KindList.newBuilder().addAllValues(List.of(1, 2, 21)))
                         .build())
                 .build()));
     }
@@ -131,7 +132,7 @@ class JsonRequestReaderTest {
                         "12345:f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca:test"
                     ],
                     "#Z": [ "test" ],
-                    "#alt": [ "only single letter tags should be parsed and end up in the object" ],
+                    "#alt": [ "multi-letter tags are kept, so that no condition is silently dropped" ],
                     "since": 21,
                     "until": 42,
                     "limit": -1,
@@ -145,11 +146,13 @@ class JsonRequestReaderTest {
         assertThat(request.getReq(), is(ReqRequest.newBuilder()
                 .setId("subscription_id")
                 .addFilters(Filter.newBuilder()
-                        .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
-                        .addIds(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"))
-                        .addAuthors(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
-                        .addAuthors(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"))
-                        .addAllKinds(List.of(-1, 0, 1, 21))
+                        .setIds(IdList.newBuilder()
+                                .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                                .addValues(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e")))
+                        .setAuthors(IdList.newBuilder()
+                                .addValues(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
+                                .addValues(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e")))
+                        .setKinds(KindList.newBuilder().addAllValues(List.of(-1, 0, 1, 21)))
                         .addTags(MoreTags.filter(IndexedTag.e,
                                 "5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36",
                                 "40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"
@@ -163,6 +166,9 @@ class JsonRequestReaderTest {
                                 "12345:f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca:test"
                         ))
                         .addTags(MoreTags.filter(IndexedTag.Z, "test"))
+                        .addTags(TagFilter.newBuilder()
+                                .setName("alt")
+                                .addValues("multi-letter tags are kept, so that no condition is silently dropped"))
                         .setSince(21)
                         .setUntil(42)
                         .setLimit(-1)
@@ -193,7 +199,6 @@ class JsonRequestReaderTest {
                     "#e": [ "0", "1", "1", "1", "1", "1", "1" ],
                     "#E": [ "0", "2", "2", "2", "2", "2", "2", "2" ],
                     "#Z": [ "0", "test", "test", "test", "test", "test" ],
-                    "#alt": [ "only single letter tags should be parsed and end up in the object" ],
                     "since": 21,
                     "until": 42,
                     "limit": -1,
@@ -210,11 +215,13 @@ class JsonRequestReaderTest {
         assertThat(request.getReq(), is(ReqRequest.newBuilder()
                 .setId("subscription_id")
                 .addFilters(Filter.newBuilder()
-                        .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
-                        .addIds(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"))
-                        .addAuthors(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
-                        .addAuthors(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"))
-                        .addAllKinds(List.of(0, 1))
+                        .setIds(IdList.newBuilder()
+                                .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                                .addValues(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e")))
+                        .setAuthors(IdList.newBuilder()
+                                .addValues(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
+                                .addValues(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e")))
+                        .setKinds(KindList.newBuilder().addAllValues(List.of(0, 1)))
                         .addTags(MoreTags.filter(IndexedTag.e, "0", "1"))
                         .addTags(MoreTags.filter(IndexedTag.E, "0", "2"))
                         .addTags(MoreTags.filter(IndexedTag.Z, "0", "test"))
@@ -224,7 +231,7 @@ class JsonRequestReaderTest {
                         .setSearch("GM language:en")
                         .build())
                 .addFilters(Filter.newBuilder()
-                        .addAllKinds(List.of(1, 2, 21))
+                        .setKinds(KindList.newBuilder().addAllValues(List.of(1, 2, 21)))
                         .build())
                 .build()));
     }
@@ -286,13 +293,14 @@ class JsonRequestReaderTest {
                 .setId("subscription_id")
                 .addFilters(Filter.newBuilder().build())
                 .addFilters(Filter.newBuilder()
-                        .addAllKinds(List.of(1, 2, 21))
+                        .setKinds(KindList.newBuilder().addAllValues(List.of(1, 2, 21)))
                         .build())
                 .addFilters(Filter.newBuilder()
                         .setSearch("GM")
                         .build())
                 .addFilters(Filter.newBuilder()
-                        .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                        .setIds(IdList.newBuilder()
+                                .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36")))
                         .build())
                 .build()));
     }
@@ -340,7 +348,8 @@ class JsonRequestReaderTest {
         assertThat(request.getCount(), is(CountRequest.newBuilder()
                 .setId("subscription_id")
                 .addFilters(Filter.newBuilder()
-                        .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                        .setIds(IdList.newBuilder()
+                                .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36")))
                         .build())
                 .build()));
     }
@@ -367,10 +376,11 @@ class JsonRequestReaderTest {
         assertThat(request.getCount(), is(CountRequest.newBuilder()
                 .setId("subscription_id")
                 .addFilters(Filter.newBuilder()
-                        .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                        .setIds(IdList.newBuilder()
+                                .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36")))
                         .build())
                 .addFilters(Filter.newBuilder()
-                        .addAllKinds(List.of(1, 2, 21))
+                        .setKinds(KindList.newBuilder().addAllValues(List.of(1, 2, 21)))
                         .build())
                 .build()));
     }
@@ -541,5 +551,37 @@ class JsonRequestReaderTest {
                 () -> JsonReader.fromJson("[\"KIND_NOT_SET\"]", Request.newBuilder()));
 
         assertThat(e.getMessage(), is("Kind not set"));
+    }
+
+    @Test
+    void itShouldReadEmptyListsOfFilterAsPresent() {
+        // NIP-01: "An empty list MUST NOT be treated as if the attribute were absent."
+        Request request = JsonReader.fromJson("""
+                ["REQ", "subscription_id", {"ids": [], "authors": [], "kinds": []}, {"ids": null, "kinds": [1]}]
+                """, Request.newBuilder());
+
+        Filter empty = request.getReq().getFilters(0);
+        assertThat(empty.hasIds() && empty.hasAuthors() && empty.hasKinds(), is(true));
+        assertThat(empty, is(Filter.newBuilder()
+                .setIds(IdList.getDefaultInstance())
+                .setAuthors(IdList.getDefaultInstance())
+                .setKinds(KindList.getDefaultInstance())
+                .build()));
+
+        // a null or missing list is absent
+        Filter absent = request.getReq().getFilters(1);
+        assertThat(absent.hasIds() || absent.hasAuthors(), is(false));
+        assertThat(absent, is(Filter.newBuilder()
+                .setKinds(KindList.newBuilder().addValues(1))
+                .build()));
+    }
+
+    @Test
+    void itShouldTreatNullTagFilterAsAbsent() {
+        Request request = JsonReader.fromJson("""
+                ["REQ", "subscription_id", {"#e": null, "kinds": [1]}]
+                """, Request.newBuilder());
+
+        assertThat(request.getReq().getFilters(0), is(Filter.newBuilder().setKinds(KindList.newBuilder().addValues(1)).build()));
     }
 }

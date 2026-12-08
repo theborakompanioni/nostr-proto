@@ -49,14 +49,14 @@ Implemented against the NIPs at commit
 |-------------------------------------------------------------------------------------------------|----------------------------------------------------|
 | [NIP-01](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md) | Events, filters, client and relay messages, `name`/`about`/`picture` metadata |
 | [NIP-05](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/05.md) | `nip05` metadata field                             |
-| [NIP-24](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/24.md) | `display_name`, `website`, `banner`, `bot` metadata fields |
+| [NIP-24](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/24.md) | `display_name`, `website`, `banner`, `bot`, `birthday` metadata fields |
 | [NIP-42](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/42.md) | `AUTH` messages                                    |
-| [NIP-45](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/45.md) | `COUNT` messages                                   |
+| [NIP-45](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/45.md) | `COUNT` messages, including `hll`                  |
 | [NIP-50](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/50.md) | `search` filter                                    |
 | [NIP-57](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/57.md) | `lud16` metadata field                             |
 
-Not supported yet: the optional `<?params>` of `OK`/`CLOSED`, the `hll` field of `COUNT` (NIP-45)
-and the `birthday` metadata field (NIP-24).
+Event, filter and message validation is intentionally lenient where the spec leaves room (e.g. id
+lengths or `kind` ranges are not checked); signature verification is left to the caller.
 
 
 ## Install

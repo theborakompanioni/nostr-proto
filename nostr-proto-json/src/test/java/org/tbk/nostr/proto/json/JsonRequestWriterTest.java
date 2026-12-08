@@ -12,7 +12,6 @@ import org.tbk.nostr.util.MoreTags;
 import tools.jackson.jr.ob.JSON;
 
 import java.net.URI;
-import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -91,7 +90,8 @@ class JsonRequestWriterTest {
                 .setReq(ReqRequest.newBuilder()
                         .setId("subscription_id")
                         .addFilters(Filter.newBuilder()
-                                .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                                .setIds(IdList.newBuilder()
+                                        .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36")))
                                 .build())
                         .build())
                 .build());
@@ -113,7 +113,8 @@ class JsonRequestWriterTest {
                 .setReq(ReqRequest.newBuilder()
                         .setId("subscription_id")
                         .addFilters(Filter.newBuilder()
-                                .addAuthors(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
+                                .setAuthors(IdList.newBuilder()
+                                        .addValues(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef")))
                                 .setLimit(21)
                                 .build())
                         .build())
@@ -137,15 +138,12 @@ class JsonRequestWriterTest {
                 .setReq(ReqRequest.newBuilder()
                         .setId("subscription_id")
                         .addFilters(Filter.newBuilder()
-                                .addAuthors(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
-                                .addAllKinds(Collections.emptyList())
+                                .setAuthors(IdList.newBuilder()
+                                        .addValues(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef")))
                                 .addTags(TagFilter.newBuilder()
-                                        .setName("alt")
-                                        .addValues("only single letter tags should be serialized and end up in the object")
+                                        .setName("")
+                                        .addValues("tag filters without a name are not serialized")
                                         .build())
-                                .setSince(-1)
-                                .setUntil(-1)
-                                .setLimit(-1)
                                 .setSearch("")
                                 .build())
                         .build())
@@ -168,11 +166,13 @@ class JsonRequestWriterTest {
                 .setReq(ReqRequest.newBuilder()
                         .setId("subscription_id")
                         .addFilters(Filter.newBuilder()
-                                .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
-                                .addIds(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"))
-                                .addAuthors(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
-                                .addAuthors(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"))
-                                .addAllKinds(List.of(-1, 0, 1, 21))
+                                .setIds(IdList.newBuilder()
+                                        .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                                        .addValues(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e")))
+                                .setAuthors(IdList.newBuilder()
+                                        .addValues(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
+                                        .addValues(ByteString.fromHex("40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e")))
+                                .setKinds(KindList.newBuilder().addAllValues(List.of(-1, 0, 1, 21)))
                                 .addTags(MoreTags.filter(IndexedTag.e,
                                         "5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36",
                                         "40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"
@@ -188,7 +188,7 @@ class JsonRequestWriterTest {
                                 .addTags(MoreTags.filter(IndexedTag.Z, "test"))
                                 .addTags(TagFilter.newBuilder()
                                         .setName("alt")
-                                        .addValues("only single letter tags should be serialized and end up in the object")
+                                        .addValues("multi-letter tags are written as well")
                                         .build())
                                 .setSince(21)
                                 .setUntil(42)
@@ -225,6 +225,7 @@ class JsonRequestWriterTest {
                         "12345:f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca:test"
                     ],
                     "#Z": [ "test" ],
+                    "#alt": [ "multi-letter tags are written as well" ],
                     "since": 21,
                     "until": 42,
                     "limit": 1,
@@ -256,7 +257,8 @@ class JsonRequestWriterTest {
                 .setCount(CountRequest.newBuilder()
                         .setId("subscription_id")
                         .addFilters(Filter.newBuilder()
-                                .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                                .setIds(IdList.newBuilder()
+                                        .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36")))
                                 .build())
                         .build())
                 .build());
@@ -399,7 +401,8 @@ class JsonRequestWriterTest {
     @Test
     void itShouldWriteFilter0() {
         String json = JsonRequestWriter.toJson(Filter.newBuilder()
-                .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
+                .setIds(IdList.newBuilder()
+                        .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36")))
                 .build());
 
         assertThat(JSON.std.anyFrom(json), is(JSON.std.anyFrom("""
@@ -412,7 +415,8 @@ class JsonRequestWriterTest {
     @Test
     void itShouldWriteFilter1() {
         String json = JsonRequestWriter.toJson(Filter.newBuilder()
-                .addAuthors(ByteString.fromHex("f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca"))
+                .setAuthors(IdList.newBuilder()
+                        .addValues(ByteString.fromHex("f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca")))
                 .build());
 
         assertThat(JSON.std.anyFrom(json), is(JSON.std.anyFrom("""
@@ -457,7 +461,7 @@ class JsonRequestWriterTest {
                 .addTags(MoreTags.filter(MoreTags.p("f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca")))
                 .addTags(MoreTags.filter(MoreTags.named("a", "30023:f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca:abcd")))
                 .addTags(TagFilter.newBuilder()
-                        .setName("alt")  // will be ignored - not an "indexed tag" (single char)
+                        .setName("alt")  // not an indexed (single-letter) tag, but written anyway
                         .addValues("reply")
                         .build())
                 .build());
@@ -466,7 +470,8 @@ class JsonRequestWriterTest {
                 {
                   "#e": ["5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"],
                   "#p": ["f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca"],
-                  "#a": ["30023:f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca:abcd"]
+                  "#a": ["30023:f7234bd4c1394dda46d09f35bd384dd30cc552ad5541990f98844fb06676e9ca:abcd"],
+                  "#alt": ["reply"]
                 }
                 """)));
     }
@@ -506,9 +511,11 @@ class JsonRequestWriterTest {
     @Test
     void itShouldWriteFilterPropertiesAndTagValuesInDeterministicOrder() {
         String json = JsonRequestWriter.toJson(Filter.newBuilder()
-                .addIds(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36"))
-                .addAuthors(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
-                .addAllKinds(List.of(1))
+                .setIds(IdList.newBuilder()
+                        .addValues(ByteString.fromHex("5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36")))
+                .setAuthors(IdList.newBuilder()
+                        .addValues(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef")))
+                .setKinds(KindList.newBuilder().addAllValues(List.of(1)))
                 .addTags(MoreTags.filter(IndexedTag.e, "e2", "e1"))
                 .addTags(MoreTags.filter(IndexedTag.p, "p1", "p0"))
                 .addTags(MoreTags.filter(IndexedTag.Z, "Z1", "Z0"))
@@ -618,5 +625,112 @@ class JsonRequestWriterTest {
                 () -> JsonWriter.toJson(Request.newBuilder().build()));
 
         assertThat(e.getMessage(), is("Kind not set"));
+    }
+
+    @Test
+    void itShouldFailToWriteReqRequestWithoutFilters() {
+        // the reader rejects ["REQ", <subscription_id>] as well
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonWriter.toJson(Request.newBuilder()
+                        .setReq(ReqRequest.newBuilder().setId("subscription_id"))
+                        .build()));
+
+        assertThat(e.getMessage(), is("Expected at least one filter"));
+    }
+
+    @Test
+    void itShouldFailToWriteCountRequestWithoutFilters() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonWriter.toJson(Request.newBuilder()
+                        .setCount(CountRequest.newBuilder().setId("subscription_id"))
+                        .build()));
+
+        assertThat(e.getMessage(), is("Expected at least one filter"));
+    }
+
+    @Test
+    void itShouldWriteExplicitZeroValuesOfFilter() {
+        // NIP-01: "When `limit` is zero, the relay MUST NOT return stored events for that filter."
+        String json = JsonRequestWriter.toJson(Filter.newBuilder()
+                .setSince(0)
+                .setUntil(0)
+                .setLimit(0)
+                .build());
+
+        assertThat(json, is("{\"since\":0,\"until\":0,\"limit\":0}"));
+    }
+
+    @Test
+    void itShouldPreserveExplicitZeroValuesOfFilterWhenReadAndWritten() {
+        for (String filter : new String[]{"{\"since\":0}", "{\"until\":0}", "{\"limit\":0}"}) {
+            Request request = JsonReader.fromJson("[\"REQ\",\"subscription_id\",%s]".formatted(filter), Request.newBuilder());
+
+            assertThat(JsonWriter.toJson(request), is("[\"REQ\",\"subscription_id\",%s]".formatted(filter)));
+        }
+    }
+
+    @Test
+    void itShouldWriteEmptyListsOfFilter() {
+        // NIP-01: "An empty list MUST NOT be treated as if the attribute were absent."
+        String json = JsonRequestWriter.toJson(Filter.newBuilder()
+                .setIds(IdList.getDefaultInstance())
+                .setAuthors(IdList.getDefaultInstance())
+                .setKinds(KindList.getDefaultInstance())
+                .build());
+
+        assertThat(json, is("{\"ids\":[],\"authors\":[],\"kinds\":[]}"));
+    }
+
+    @Test
+    void itShouldOmitUnsetListsOfFilter() {
+        String json = JsonRequestWriter.toJson(Filter.newBuilder()
+                .setKinds(KindList.newBuilder().addValues(1))
+                .build());
+
+        assertThat(json, is("{\"kinds\":[1]}"));
+    }
+
+    @Test
+    void itShouldPreserveEmptyListsOfFilterWhenReadAndWritten() {
+        for (String filter : new String[]{"{\"ids\":[]}", "{\"authors\":[]}", "{\"kinds\":[]}", "{\"#e\":[]}"}) {
+            Request request = JsonReader.fromJson("[\"REQ\",\"subscription_id\",%s]".formatted(filter), Request.newBuilder());
+
+            assertThat(JsonWriter.toJson(request), is("[\"REQ\",\"subscription_id\",%s]".formatted(filter)));
+        }
+    }
+
+    @Test
+    void itShouldWriteMultiLetterTagFilters() {
+        String json = JsonRequestWriter.toJson(Filter.newBuilder()
+                .addTags(TagFilter.newBuilder().setName("alt").addValues("reply"))
+                .build());
+
+        assertThat(json, is("{\"#alt\":[\"reply\"]}"));
+    }
+
+    @Test
+    void itShouldWriteMetadataWithBirthday() {
+        String json = JsonWriter.toJson(ProfileMetadata.newBuilder()
+                .setName("name")
+                .setBirthday(Birthday.newBuilder().setYear(1990).setMonth(1).setDay(31))
+                .build());
+
+        assertThat(json, is("{\"name\":\"name\",\"birthday\":{\"year\":1990,\"month\":1,\"day\":31}}"));
+    }
+
+    @Test
+    void itShouldWriteMetadataWithPartialBirthday() {
+        String json = JsonWriter.toJson(ProfileMetadata.newBuilder()
+                .setBirthday(Birthday.newBuilder().setMonth(12).setDay(24))
+                .build());
+
+        assertThat(json, is("{\"birthday\":{\"month\":12,\"day\":24}}"));
+    }
+
+    @Test
+    void itShouldRoundTripMetadataWithBirthday() {
+        String json = "{\"name\":\"name\",\"birthday\":{\"year\":0,\"day\":1}}";
+
+        assertThat(JsonWriter.toJson(JsonReader.fromJson(json, ProfileMetadata.newBuilder())), is(json));
     }
 }

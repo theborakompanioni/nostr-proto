@@ -188,13 +188,13 @@ class JsonReaderPartialEventTest {
     }
 
     @Test
-    void itShouldSkipEmptyTagsWhenReplacingTags() {
-        Event.Builder event = JsonReader.fromJsonPartial("""
-                { "tags" : [ [ ], [ "alt", "reply" ], [ ] ] }
-                """, builderWithTag());
+    void itShouldFailOnEmptyTag() {
+        // NIP-01: a tag is an array of one or more strings; dropping it would change the event id
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> JsonReader.fromJsonPartial("""
+                { "tags" : [ [ ], [ "alt", "reply" ] ] }
+                """, builderWithTag()));
 
-        assertThat(event.getTagsCount(), is(1));
-        assertThat(event.getTags(0).getName(), is("alt"));
+        assertThat(e.getMessage(), is("Expected 'tags[0]' to contain at least one string"));
     }
 
     @Test

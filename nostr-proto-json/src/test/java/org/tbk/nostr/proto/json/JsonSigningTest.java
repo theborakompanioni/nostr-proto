@@ -80,6 +80,30 @@ class JsonSigningTest {
         assertThat(sha256Hex(JsonWriter.toJsonForSigning(event)), is(HexFormat.of().formatHex(event.getId().toByteArray())));
     }
 
+    /**
+     * The expected serialization and id were computed with {@code JSON.stringify} in Node.js (as used
+     * by nostr-tools), which writes other control characters as lowercase hex escapes (e.g. backslash-{@code u001f}) and
+     * everything else verbatim.
+     */
+    @Test
+    void itShouldSerializeControlCharactersForSigningLikeOtherImplementations() {
+        String content = "a\u000bb\u001fc\u0000d\n\"\\\r\t\b\f/ü😀\u2028\u007fe"; // escapes keep invisible characters readable
+        Event event = Event.newBuilder()
+                .setPubkey(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
+                .setCreatedAt(1714851835)
+                .setKind(1)
+                .addTags(TagValue.newBuilder().setName("t").addValues("x\u001a").addValues("y\u000e").build())
+                .setContent(content)
+                .build();
+
+        String json = JsonWriter.toJsonForSigning(event);
+
+        assertThat(json, is("[0,\"493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef\",1714851835,1,"
+                + "[[\"t\",\"x\\u001a\",\"y\\u000e\"]],"
+                + "\"a\\u000bb\\u001fc\\u0000d\\n\\\"\\\\\\r\\t\\b\\f/ü😀\u2028\u007fe\"]")); // escapes keep invisible characters readable
+        assertThat(sha256Hex(json), is("8e1f82569c86f9c692b3357da40982e1398d3a456e9a2595ba549832d2679cd8"));
+    }
+
     private static Event newEvent(String content) {
         return MoreEvents.finalize(testSigner, Event.newBuilder()
                 .setCreatedAt(1)

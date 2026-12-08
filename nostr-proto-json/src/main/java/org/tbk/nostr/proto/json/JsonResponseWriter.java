@@ -2,6 +2,9 @@ package org.tbk.nostr.proto.json;
 
 import com.google.protobuf.Descriptors;
 import org.tbk.nostr.proto.*;
+import tools.jackson.jr.ob.JSONComposer;
+import tools.jackson.jr.ob.comp.ArrayComposer;
+import tools.jackson.jr.ob.comp.ObjectComposer;
 
 import java.util.HexFormat;
 
@@ -34,31 +37,35 @@ final class JsonResponseWriter {
                 .composeString()
                 .startArray()
                 .add("EVENT")
-                .add(val.getSubscriptionId())
+                .add(Json.checkSubscriptionId(val.getSubscriptionId()))
                 .addPOJO(Json.eventAsMap(val.getEvent()))
                 .end()
                 .finish();
     }
 
     private static String toJson(OkResponse val) {
-        return json
+        ArrayComposer<JSONComposer<String>> array = json
                 .composeString()
                 .startArray()
                 .add("OK")
                 .add(HexFormat.of().formatHex(val.getEventId().toByteArray()))
                 .add(val.getSuccess())
-                .add(val.getMessage())
-                .end()
-                .finish();
-
+                .add(val.getMessage());
+        if (!val.getParams().isEmpty()) {
+            array.add(val.getParams());
+        }
+        return array.end().finish();
     }
 
     private static String toJson(EoseResponse val) {
-        return Json.toJsonArray(json, "EOSE", val.getSubscriptionId());
+        return Json.toJsonArray(json, "EOSE", Json.checkSubscriptionId(val.getSubscriptionId()));
     }
 
     private static String toJson(ClosedResponse val) {
-        return Json.toJsonArray(json, "CLOSED", val.getSubscriptionId(), val.getMessage());
+        String subscriptionId = Json.checkSubscriptionId(val.getSubscriptionId());
+        return val.getParams().isEmpty()
+                ? Json.toJsonArray(json, "CLOSED", subscriptionId, val.getMessage())
+                : Json.toJsonArray(json, "CLOSED", subscriptionId, val.getMessage(), val.getParams());
     }
 
     private static String toJson(NoticeResponse val) {
@@ -69,18 +76,20 @@ final class JsonResponseWriter {
         Descriptors.Descriptor descriptor = CountResult.getDescriptor();
         Descriptors.FieldDescriptor countField = descriptor.findFieldByNumber(CountResult.COUNT_FIELD_NUMBER);
         Descriptors.FieldDescriptor approximateField = descriptor.findFieldByNumber(CountResult.APPROXIMATE_FIELD_NUMBER);
+        Descriptors.FieldDescriptor hllField = descriptor.findFieldByNumber(CountResult.HLL_FIELD_NUMBER);
 
-        return json
+        ObjectComposer<ArrayComposer<JSONComposer<String>>> result = json
                 .composeString()
                 .startArray()
                 .add("COUNT")
-                .add(val.getSubscriptionId())
+                .add(Json.checkSubscriptionId(val.getSubscriptionId()))
                 .startObject()
                 .put(countField.getJsonName(), val.getResult().getCount())
-                .put(approximateField.getJsonName(), val.getResult().getApproximate())
-                .end()
-                .end()
-                .finish();
+                .put(approximateField.getJsonName(), val.getResult().getApproximate());
+        if (!val.getResult().getHll().isEmpty()) {
+            result.put(hllField.getJsonName(), HexFormat.of().formatHex(val.getResult().getHll().toByteArray()));
+        }
+        return result.end().end().finish();
     }
 
     private static String toJson(AuthResponse val) {

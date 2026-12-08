@@ -41,7 +41,7 @@ final class JsonRequestReader {
                         throw new IllegalArgumentException("Could not parse passed arg");
                     }
 
-                    String subscriptionId = String.valueOf(array[1]);
+                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
 
                     yield request.setReq(ReqRequest.newBuilder()
                                     .setId(subscriptionId)
@@ -54,7 +54,7 @@ final class JsonRequestReader {
                     if (array.length < 2) {
                         throw new IllegalArgumentException("Could not parse passed arg");
                     }
-                    String subscriptionId = String.valueOf(array[1]);
+                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
 
                     yield request.setClose(CloseRequest.newBuilder()
                                     .setId(subscriptionId)
@@ -66,7 +66,7 @@ final class JsonRequestReader {
                     if (array.length < 3) {
                         throw new IllegalArgumentException("Could not parse passed arg");
                     }
-                    String subscriptionId = String.valueOf(array[1]);
+                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
 
                     yield request.setCount(CountRequest.newBuilder()
                                     .setId(subscriptionId)

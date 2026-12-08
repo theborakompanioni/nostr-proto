@@ -3,6 +3,7 @@ package org.tbk.nostr.proto.json;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.tbk.nostr.proto.Birthday;
 import org.tbk.nostr.proto.ProfileMetadata;
 import tools.jackson.jr.private_.JacksonException;
 
@@ -97,5 +98,48 @@ class JsonReaderProfileMetadataTest {
     void itShouldFailOnTrailingContent() {
         assertThrows(IllegalArgumentException.class,
                 () -> JsonReader.fromJson("{ \"name\" : \"name\" } { }", ProfileMetadata.newBuilder()));
+    }
+
+    @Test
+    void itShouldReadBirthday() {
+        // NIP-24: { "year": number, "month": number, "day": number }
+        ProfileMetadata metadata = JsonReader.fromJson("""
+                { "birthday" : { "year" : 1990, "month" : 1, "day" : 31 } }
+                """, ProfileMetadata.newBuilder());
+
+        assertThat(metadata.getBirthday(), is(Birthday.newBuilder().setYear(1990).setMonth(1).setDay(31).build()));
+    }
+
+    @Test
+    void itShouldReadPartialBirthday() {
+        // NIP-24: each field MAY be omitted
+        ProfileMetadata metadata = JsonReader.fromJson("""
+                { "birthday" : { "month" : 12, "day" : 24 } }
+                """, ProfileMetadata.newBuilder());
+
+        assertThat(metadata.hasBirthday(), is(true));
+        assertThat(metadata.getBirthday().hasYear(), is(false));
+        assertThat(metadata.getBirthday().getMonth(), is(12));
+        assertThat(metadata.getBirthday().getDay(), is(24));
+    }
+
+    @Test
+    void itShouldIgnoreBirthdayWithInvalidType() {
+        for (String birthday : new String[]{"\"1990-01-31\"", "1990", "[ 1990, 1, 31 ]", "true"}) {
+            ProfileMetadata metadata = JsonReader.fromJson("""
+                    { "name" : "name", "birthday" : %s }
+                    """.formatted(birthday), ProfileMetadata.newBuilder());
+
+            assertThat(birthday, metadata, is(ProfileMetadata.newBuilder().setName("name").build()));
+        }
+    }
+
+    @Test
+    void itShouldIgnoreBirthdayPartsWithInvalidType() {
+        ProfileMetadata metadata = JsonReader.fromJson("""
+                { "birthday" : { "year" : "1990", "month" : -1, "day" : 31, "unknown" : 1 } }
+                """, ProfileMetadata.newBuilder());
+
+        assertThat(metadata.getBirthday(), is(Birthday.newBuilder().setDay(31).build()));
     }
 }

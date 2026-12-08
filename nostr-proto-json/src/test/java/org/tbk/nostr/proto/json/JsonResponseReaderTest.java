@@ -560,4 +560,71 @@ class JsonResponseReaderTest {
 
         assertThat(e.getMessage(), is("Kind not set"));
     }
+
+    @Test
+    void itShouldFailToParseOkResponseWithNonBooleanSuccess() {
+        // NIP-01: ["OK", <event_id>, <true|false>, <message>]
+        for (String success : new String[]{"\"true\"", "\"yes\"", "1", "null"}) {
+            IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> JsonReader.fromJson("""
+                    ["OK", "b1a649ebe8b435ec71d3784793f3bbf4b93e64e17568a741aecd4c7ddeafce30", %s, ""]
+                    """.formatted(success), Response.newBuilder()), success);
+
+            assertThat(e.getMessage(), is("Expected OK success to be a boolean"));
+        }
+    }
+
+    @Test
+    void itShouldParseOkResponseWithParams() {
+        Response res = JsonReader.fromJson("""
+                ["OK", "b1a649ebe8b435ec71d3784793f3bbf4b93e64e17568a741aecd4c7ddeafce30", false, "rate-limited: slow down there chief", "1000"]
+                """, Response.newBuilder());
+
+        assertThat(res.getOk().getMessage(), is("rate-limited: slow down there chief"));
+        assertThat(res.getOk().getParams(), is("1000"));
+    }
+
+    @Test
+    void itShouldParseClosedResponseWithParams() {
+        Response res = JsonReader.fromJson("""
+                ["CLOSED", "sub1", "rate-limited: slow down there chief", "2500"]
+                """, Response.newBuilder());
+
+        assertThat(res.getClosed().getMessage(), is("rate-limited: slow down there chief"));
+        assertThat(res.getClosed().getParams(), is("2500"));
+    }
+
+    @Test
+    void itShouldParseParamsLeniently() {
+        Response numeric = JsonReader.fromJson("""
+                ["CLOSED", "sub1", "rate-limited: slow down there chief", 2500]
+                """, Response.newBuilder());
+        Response nullParams = JsonReader.fromJson("""
+                ["OK", "b1a649ebe8b435ec71d3784793f3bbf4b93e64e17568a741aecd4c7ddeafce30", true, "", null]
+                """, Response.newBuilder());
+
+        assertThat(numeric.getClosed().getParams(), is("2500"));
+        assertThat(nullParams.getOk().getParams(), is(""));
+    }
+
+    @Test
+    void itShouldParseCountResponseWithHll() {
+        // NIP-45: ["COUNT", <subscription_id>, {"count": <integer>, "hll": "<hex>"}]
+        Response res = JsonReader.fromJson("""
+                ["COUNT", "sub1", {"count": 16578, "hll": "%s"}]
+                """.formatted(HLL), Response.newBuilder());
+
+        assertThat(res.getCount().getResult().getCount(), is(16578L));
+        assertThat(res.getCount().getResult().getHll(), is(ByteString.fromHex(HLL)));
+        assertThat(res.getCount().getResult().getHll().size(), is(256));
+    }
+
+    @Test
+    void itShouldFailToParseCountResponseWithInvalidHll() {
+        assertThrows(IllegalArgumentException.class, () -> JsonReader.fromJson("""
+                ["COUNT", "sub1", {"count": 1, "hll": "not-hex"}]
+                """, Response.newBuilder()));
+    }
+
+    // 256 registers of one byte each, i.e. 512 hex characters (NIP-45)
+    private static final String HLL = "030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c030a01080f060d040b020900070e050c";
 }
