@@ -60,10 +60,10 @@ test-all:
     # `--rerun` only applies to the last task selector, so force re-execution of the whole (small) graph
     @./gradlew test integrationTest e2eTest --rerun-tasks
 
-# run unit tests and generate jacoco coverage report
+# run unit tests, generate jacoco coverage report and verify minimum coverage
 [group("development")]
 test-coverage:
-    @./gradlew jacocoTestReport
+    @./gradlew jacocoTestReport jacocoTestCoverageVerification
 
 # build javadocs
 [group("development")]

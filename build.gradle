@@ -179,12 +179,32 @@ subprojects {
     }
 
     // Coverage instrumentation slows down every single test run, while reports are only
-    // needed on demand. Enable it when a report is requested (-Pcoverage forces it).
+    // needed on demand. Enable it when a report or verification is requested
+    // (-Pcoverage forces it).
     def coverageEnabled = providers.gradleProperty('coverage').isPresent()
-            || gradle.startParameter.taskNames.any { it.toLowerCase().contains('jacocotestreport') }
+            || gradle.startParameter.taskNames.any {
+                def name = it.toLowerCase()
+                name.contains('jacocotestreport') || name.contains('jacocotestcoverageverification')
+            }
 
     jacocoTestReport {
         dependsOn test // tests are required to run before generating the report
+    }
+
+    jacocoTestCoverageVerification {
+        dependsOn test // tests are required to run before verifying coverage
+        violationRules {
+            rule {
+                limit {
+                    counter = 'INSTRUCTION'
+                    minimum = 0.95
+                }
+                limit {
+                    counter = 'BRANCH'
+                    minimum = 0.95
+                }
+            }
+        }
     }
 
     tasks.withType(Test).configureEach {
