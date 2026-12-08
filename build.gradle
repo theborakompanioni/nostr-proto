@@ -310,5 +310,7 @@ subprojects {
 
 configure(subprojects.findAll { project -> project.subprojects.isEmpty() }) {
     apply from: "${project.rootDir}/publish.gradle"
-    apply from: "${project.rootDir}/deploy.gradle"
 }
+
+// deploy all modules from one shared staging directory as a single Maven Central deployment
+apply from: "${project.rootDir}/deploy.gradle"
