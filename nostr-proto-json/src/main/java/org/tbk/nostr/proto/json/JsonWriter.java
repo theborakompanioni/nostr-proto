@@ -21,7 +21,7 @@ import static org.tbk.nostr.proto.json.Json.json;
  * }</pre>
  *
  * @see JsonReader
- * @see <a href="https://github.com/nostr-protocol/nips/blob/master/01.md">NIP-01</a>
+ * @see <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md">NIP-01</a>
  */
 public final class JsonWriter {
 
@@ -102,7 +102,7 @@ public final class JsonWriter {
      *
      * @param event the event to write
      * @return the serialized event
-     * @see <a href="https://github.com/nostr-protocol/nips/blob/master/01.md">NIP-01</a>
+     * @see <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md">NIP-01</a>
      */
     public static String toJsonForSigning(EventOrBuilder event) {
         return JsonRequestWriter.toJsonForSigning(event);

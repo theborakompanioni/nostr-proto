@@ -6,6 +6,8 @@ option java_package = "org.tbk.nostr.proto";
 option java_outer_classname = "NostrProtos";
 option java_multiple_files = true;
 
+// Event, client and relay messages from NIP-01: https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md
+
 /*{
   "id": <32-bytes lowercase hex-encoded sha256 of the serialized event data>,
   "pubkey": <32-bytes lowercase hex-encoded public key of the event creator>,
@@ -59,13 +61,14 @@ message CloseRequest {
   string id = 1 [json_name = "id"];
 }
 
+// `count` from NIP-45: https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/45.md
 // ["COUNT", <subscription_id>, <filters JSON>...]
 message CountRequest {
   string id = 1 [json_name = "id"];
   repeated Filter filters = 2 [json_name = "filters"];
 }
 
-// `auth` from NIP-42: https://github.com/nostr-protocol/nips/blob/master/42.md
+// `auth` from NIP-42: https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/42.md
 // ["AUTH", <signed-event-json>]
 message AuthRequest {
   Event event = 1 [json_name = "event"];
@@ -76,8 +79,8 @@ message AuthRequest {
   "authors": <a list of lowercase pubkeys, the pubkey of an event must be one of these>,
   "kinds": <a list of a kind numbers>,
   "#<single-letter (a-zA-Z)>": <a list of tag values, for #e — a list of event ids, for #p — a list of pubkeys, etc.>,
-  "since": <an integer unix timestamp in seconds, events must be newer than this to pass>,
-  "until": <an integer unix timestamp in seconds, events must be older than this to pass>,
+  "since": <an integer unix timestamp in seconds. Events must have a created_at >= to this to pass>,
+  "until": <an integer unix timestamp in seconds. Events must have a created_at <= to this to pass>,
   "limit": <maximum number of events relays SHOULD return in the initial query>
 }*/
 // {"kinds":[0,1,2,3],"authors":["afb74cc9241ed793301b54d3871ca4851dfb2c22e4f0d6ddb8c8fabdba222df1"]},
@@ -92,7 +95,7 @@ message Filter {
   uint64 since = 5 [json_name = "since"];
   uint64 until = 6 [json_name = "until"];
   uint32 limit = 7 [json_name = "limit"];
-  // `search` from NIP-50: https://github.com/nostr-protocol/nips/blob/master/50.md
+  // `search` from NIP-50: https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/50.md
   string search = 8 [json_name = "search"];
 }
 
@@ -146,6 +149,8 @@ message NoticeResponse {
   string message = 1 [json_name = "message"];
 }
 
+// `count` from NIP-45: https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/45.md
+// ["COUNT", <subscription_id>, {"count": <integer>, "approximate": <true|false>}]
 message CountResponse {
   string subscription_id = 1 [json_name = "subscription_id"];
   CountResult result = 2 [json_name = "result"];
@@ -156,16 +161,16 @@ message CountResult {
   bool approximate = 2 [json_name = "approximate"];
 }
 
-// `auth` from NIP-42: https://github.com/nostr-protocol/nips/blob/master/42.md
+// `auth` from NIP-42: https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/42.md
 message AuthResponse {
   string challenge = 1 [json_name = "challenge"];
 }
 
 
 /*
- * As defined in <a href="https://github.com/nostr-protocol/nips/blob/4f33dbc2b86684f9bf26dd1b0fc9789e3cbf2165/01.md">NIP-1</a>,
- * <a href="https://github.com/nostr-protocol/nips/blob/4f33dbc2b86684f9bf26dd1b0fc9789e3cbf2165/05.md">NIP-05</a> and
- * <a href="https://github.com/nostr-protocol/nips/blob/4f33dbc2b86684f9bf26dd1b0fc9789e3cbf2165/24.md">NIP-24</a>.
+ * As defined in <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md">NIP-01</a>,
+ * <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/05.md">NIP-05</a> and
+ * <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/24.md">NIP-24</a>.
  */
 message ProfileMetadata {
   string name = 1 [json_name = "name"];
@@ -197,5 +202,8 @@ message ProfileMetadata {
    */
   string nip05 = 8 [json_name = "nip05"];
 
+  /**
+   * A lightning address used for zaps, see <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/57.md">NIP-57</a>.
+   */
   string lud16 = 9 [json_name = "lud16"];
 }

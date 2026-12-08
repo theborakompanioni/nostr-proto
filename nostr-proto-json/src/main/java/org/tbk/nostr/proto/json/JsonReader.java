@@ -17,7 +17,7 @@ import org.tbk.nostr.proto.Response;
  * <p>Malformed JSON throws an unchecked exception from the JSON parser.
  *
  * @see JsonWriter
- * @see <a href="https://github.com/nostr-protocol/nips/blob/master/01.md">NIP-01</a>
+ * @see <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md">NIP-01</a>
  */
 public final class JsonReader {
 

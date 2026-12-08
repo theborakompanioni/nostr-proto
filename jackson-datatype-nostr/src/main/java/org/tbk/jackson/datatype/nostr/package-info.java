@@ -17,6 +17,6 @@
  *
  * @see org.tbk.nostr.proto.json.JsonReader
  * @see org.tbk.nostr.proto.json.JsonWriter
- * @see <a href="https://github.com/nostr-protocol/nips/blob/master/01.md">NIP-01</a>
+ * @see <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md">NIP-01</a>
  */
 package org.tbk.jackson.datatype.nostr;
