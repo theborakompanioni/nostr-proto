@@ -107,17 +107,30 @@ lint:
 
 # deploy a snapshot to maven central from this machine (see deploy.md), e.g. `just deploy-snapshot 0.6.0-SNAPSHOT`
 [group("release")]
-deploy-snapshot version:
-    @case "{{version}}" in *-SNAPSHOT) ;; *) echo "error: version must end with '-SNAPSHOT', e.g. '0.6.0-SNAPSHOT'" >&2; exit 1;; esac
+deploy-snapshot version: (_require-snapshot-version version)
     @./gradlew --no-parallel -Prelease.version={{version}} clean assemble publishNebulaPublicationToStagingDeployRepository jreleaserDeploy
 
-# install all modules into the local maven repository (~/.m2), e.g. `just install 0.6.0-SNAPSHOT`
+# deploy a snapshot of a pushed branch (default: current branch) via github actions (see deploy.md), e.g. `just deploy-snapshot-github 0.6.0-SNAPSHOT`
 [group("release")]
-install version:
-    @case "{{version}}" in *-SNAPSHOT) ;; *) echo "error: version must end with '-SNAPSHOT', e.g. '0.6.0-SNAPSHOT'" >&2; exit 1;; esac
-    @./gradlew -Prelease.version={{version}} publishNebulaPublicationToMavenLocal
+deploy-snapshot-github version branch='': (_require-snapshot-version version)
+    #!/usr/bin/env bash
+    set -euo pipefail
+    branch="{{branch}}"
+    branch="${branch:-$(git rev-parse --abbrev-ref HEAD)}"
+    echo "Deploying '{{version}}' from branch '$branch' (as pushed to github) - approve the deployment in the workflow run."
+    gh workflow run deploy.yml --ref "$branch" -f version="{{version}}"
 
 # verify a deployment without uploading anything, e.g. `just deploy-dry-run 0.6.0`
 [group("release")]
 deploy-dry-run version:
     @./gradlew --no-parallel -Prelease.version={{version}} clean assemble publishNebulaPublicationToStagingDeployRepository jreleaserDeploy --dryrun
+
+# install all modules into the local maven repository (~/.m2), e.g. `just install 0.6.0-SNAPSHOT`
+[group("release")]
+install version: (_require-snapshot-version version)
+    @./gradlew -Prelease.version={{version}} publishNebulaPublicationToMavenLocal
+
+# same versions as accepted by the deploy workflow (.github/workflows/deploy.yml)
+_require-snapshot-version version:
+    #!/usr/bin/env bash
+    [[ "{{version}}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-SNAPSHOT$ ]] || { echo "error: not a snapshot version: '{{version}}' (expected e.g. '0.6.0-SNAPSHOT')" >&2; exit 1; }
