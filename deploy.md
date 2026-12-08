@@ -2,23 +2,27 @@
 # Deployment
 
 ### Maven Central
+All modules are released together as a single Maven Central deployment: each module is staged into
+the shared `build/staging-deploy` directory of the root project, and `jreleaserDeploy` uploads them
+as one bundle. Either all modules are published or none.
+
 Publish all modules to Maven Central (notice params `signing.password`):
 ```sh
 ./gradlew --no-parallel \
     clean assemble \
     sign -Psigning.password=secret \
     publishNebulaPublicationToStagingDeployRepository \
-    jreleaserDeploy -Prelease.version=1.0.0-SNAPSHOT
+    jreleaserDeploy -Prelease.version=1.0.0
 ```
 
-Publish an individual module to Maven Central:
+Deployment is only active for release versions; snapshot versions are skipped.
+
+Verify the bundle without uploading it (written to `build/jreleaser/deploy/`):
 ```sh
-./gradlew -p nostr/nostr-base \
-    --no-parallel \
+./gradlew --no-parallel \
     clean assemble \
-    sign -Psigning.password=secret \
     publishNebulaPublicationToStagingDeployRepository \
-    jreleaserDeploy -Prelease.version=1.0.0-SNAPSHOT
+    jreleaserDeploy --dryrun -Prelease.version=1.0.0
 ```
 
 In your local `~/.jreleaser/config.properties` you need

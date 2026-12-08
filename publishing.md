@@ -14,7 +14,7 @@ signing.secretKeyRingFile=/home/user/.gnupg/secring.gpg
 ```
 
 ### Local Staging Deploy Repository
-e.g. to publish to your local staging deploy repository (in your build directory):
+e.g. to publish all modules to the local staging deploy repository (`build/staging-deploy` of the root project):
 ```sh
 ./gradlew publishNebulaPublicationToStagingDeployRepository -Prelease.version=1.0.0-SNAPSHOT
 ```
