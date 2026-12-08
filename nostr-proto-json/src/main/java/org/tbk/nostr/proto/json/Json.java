@@ -168,8 +168,8 @@ final class Json {
         return event
                 .setId(ByteString.fromHex(String.valueOf(map.get(eventIdField.getJsonName()))))
                 .setPubkey(ByteString.fromHex(String.valueOf(map.get(eventPubkeyField.getJsonName()))))
-                .setCreatedAt(Long.parseUnsignedLong(String.valueOf(map.get(eventCreatedAtField.getJsonName()))))
-                .setKind(Integer.parseUnsignedInt(String.valueOf(map.get(eventKindField.getJsonName()))))
+                .setCreatedAt(parseUnsignedLong(map.get(eventCreatedAtField.getJsonName()), eventCreatedAtField.getJsonName()))
+                .setKind(parseUnsignedInt(map.get(eventKindField.getJsonName()), eventKindField.getJsonName()))
                 .addAllTags(tagsFromList(tags))
                 .setContent(String.valueOf(map.get(eventContentField.getJsonName())))
                 .setSig(ByteString.fromHex(String.valueOf(map.get(eventSigField.getJsonName()))))
@@ -189,10 +189,10 @@ final class Json {
                         event.setPubkey(ByteString.fromHex(String.valueOf(value)));
                         break;
                     case "kind":
-                        event.setKind(Integer.parseUnsignedInt(String.valueOf(value)));
+                        event.setKind(parseUnsignedInt(value, "kind"));
                         break;
                     case "created_at":
-                        event.setCreatedAt(Long.parseUnsignedLong(String.valueOf(value)));
+                        event.setCreatedAt(parseUnsignedLong(value, "created_at"));
                         break;
                     case "content":
                         event.setContent(String.valueOf(value));
@@ -279,8 +279,45 @@ final class Json {
         return Collections.unmodifiableMap(builder);
     }
 
-    private static Number unsignedNumber(long value) {
+    /**
+     * Returns the {@code uint64} value as a non-negative number: a {@link Long} if it fits, otherwise a {@link BigInteger}.
+     */
+    static Number unsignedNumber(long value) {
         return value >= 0 ? value : new BigInteger(Long.toUnsignedString(value));
+    }
+
+    /**
+     * Parses a {@code uint64} value, e.g. {@code 18446744073709551615} to {@code -1L}.
+     *
+     * @throws NumberFormatException if the value is not an integer between 0 and 2^64-1, naming the property
+     */
+    static long parseUnsignedLong(Object value, String name) {
+        try {
+            return Long.parseUnsignedLong(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            throw invalidUnsigned(name, "64", e);
+        }
+    }
+
+    /**
+     * Parses a {@code uint32} value, e.g. {@code 4294967295} to {@code -1}.
+     *
+     * @throws NumberFormatException if the value is not an integer between 0 and 2^32-1, naming the property
+     */
+    static int parseUnsignedInt(Object value, String name) {
+        try {
+            return Integer.parseUnsignedInt(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            throw invalidUnsigned(name, "32", e);
+        }
+    }
+
+    private static NumberFormatException invalidUnsigned(String name, String bits, NumberFormatException cause) {
+        // a NumberFormatException (an IllegalArgumentException) as before, but naming the property
+        NumberFormatException e = new NumberFormatException(
+                "Expected property '%s' to be an unsigned %s-bit integer".formatted(name, bits));
+        e.initCause(cause);
+        return e;
     }
 
     static List<List<String>> listFromTags(List<TagValue> tags) {
@@ -304,8 +341,7 @@ final class Json {
         Optional<KindList> kinds = Optional.ofNullable((List<Object>) map.get(filterKindsField.getJsonName()))
                 .map(list -> KindList.newBuilder()
                         .addAllValues(list.stream()
-                                .map(String::valueOf)
-                                .map(Integer::parseInt)
+                                .map(it -> parseUnsignedInt(it, filterKindsField.getJsonName()))
                                 .distinct()
                                 .toList())
                         .build());
@@ -329,17 +365,15 @@ final class Json {
                 }).distinct()
                 .toList();
 
+        // unsigned (uint64/uint32), like created_at and kind of events
         Optional<Long> since = Optional.ofNullable(map.get(filterSinceField.getJsonName()))
-                .map(String::valueOf)
-                .map(Long::parseLong);
+                .map(it -> parseUnsignedLong(it, filterSinceField.getJsonName()));
 
         Optional<Long> until = Optional.ofNullable(map.get(filterUntilField.getJsonName()))
-                .map(String::valueOf)
-                .map(Long::parseLong);
+                .map(it -> parseUnsignedLong(it, filterUntilField.getJsonName()));
 
         Optional<Integer> limit = Optional.ofNullable(map.get(filterLimitField.getJsonName()))
-                .map(String::valueOf)
-                .map(Integer::parseInt);
+                .map(it -> parseUnsignedInt(it, filterLimitField.getJsonName()));
 
         Optional<String> search = Optional.ofNullable(map.get(filterSearchField.getJsonName()))
                 .map(String::valueOf);
@@ -373,7 +407,9 @@ final class Json {
             builder.put(filterAuthorsField.getJsonName(), hexListOf(filter.getAuthors()));
         }
         if (filter.hasKinds()) {
-            builder.put(filterKindsField.getJsonName(), filter.getKinds().getValuesList());
+            builder.put(filterKindsField.getJsonName(), filter.getKinds().getValuesList().stream()
+                    .map(Integer::toUnsignedLong)
+                    .toList());
         }
 
         // Preserve the order in which tags (and their values) were added.
@@ -389,13 +425,13 @@ final class Json {
         tagFilters.forEach((key, value) -> builder.put("#%s".formatted(key), value));
 
         if (filter.hasSince()) {
-            builder.put(filterSinceField.getJsonName(), filter.getSince());
+            builder.put(filterSinceField.getJsonName(), unsignedNumber(filter.getSince()));
         }
         if (filter.hasUntil()) {
-            builder.put(filterUntilField.getJsonName(), filter.getUntil());
+            builder.put(filterUntilField.getJsonName(), unsignedNumber(filter.getUntil()));
         }
         if (filter.hasLimit()) {
-            builder.put(filterLimitField.getJsonName(), filter.getLimit());
+            builder.put(filterLimitField.getJsonName(), Integer.toUnsignedLong(filter.getLimit()));
         }
         if (!filter.getSearch().isEmpty()) {
             builder.put(filterSearchField.getJsonName(), filter.getSearch());

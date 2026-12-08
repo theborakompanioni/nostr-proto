@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Write `since`, `until` and `limit` whenever they are set, including `0` (`limit: 0` means no stored events)
 - Wrap `ids`, `authors` and `kinds` of `Filter` in `IdList`/`KindList` messages so an empty list can be told apart from an absent one (e.g. `setIds(IdList.newBuilder().addValues(id))` instead of `addIds(id)`); field numbers 1-3 are reserved
 - Keep multi-letter tag filters (e.g. `#alt`) instead of dropping them; treat `"#e": null` as absent
+- Read and write `kinds`, `since`, `until` and `limit` of filters and `count` of `COUNT` responses as unsigned numbers, like `created_at` and `kind` of events: negative values are rejected (e.g. `"limit": -1`)
 
 ### Added
 - Document JSON and Jackson usage in the README
@@ -26,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deploy all modules as a single Maven Central deployment from GitHub Actions on release tags (see `deploy.md`)
 
 ### Fixed
-- Write `created_at` and `kind` of events as unsigned numbers, matching the serialization for signing; reject negative values when reading
+- Write `created_at` and `kind` of events as unsigned numbers, matching the serialization for signing; reject negative values when reading, naming the property in the error
 - Sign with a subkey in CI (`signingKeyId`) and treat unset (blank) signing secrets as absent
 - Serialize events for signing with lowercase escapes for control characters, matching other implementations
 - Report malformed tags with an `IllegalArgumentException`

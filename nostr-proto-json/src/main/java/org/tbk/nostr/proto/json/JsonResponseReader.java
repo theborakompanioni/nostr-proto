@@ -155,7 +155,7 @@ final class JsonResponseReader {
         }
 
         return builder
-                .setCount(Long.parseLong(String.valueOf(count)))
+                .setCount(Json.parseUnsignedLong(count, countField.getJsonName()))
                 .setApproximate(Boolean.parseBoolean(String.valueOf(map.getOrDefault(approximateField.getJsonName(), false))))
                 .build();
     }

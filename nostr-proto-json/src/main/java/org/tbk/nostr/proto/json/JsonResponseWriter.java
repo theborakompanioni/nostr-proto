@@ -84,7 +84,7 @@ final class JsonResponseWriter {
                 .add("COUNT")
                 .add(Json.checkSubscriptionId(val.getSubscriptionId()))
                 .startObject()
-                .put(countField.getJsonName(), val.getResult().getCount())
+                .putObject(countField.getJsonName(), Json.unsignedNumber(val.getResult().getCount()))
                 .put(approximateField.getJsonName(), val.getResult().getApproximate());
         if (!val.getResult().getHll().isEmpty()) {
             result.put(hllField.getJsonName(), HexFormat.of().formatHex(val.getResult().getHll().toByteArray()));

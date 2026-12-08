@@ -211,7 +211,7 @@ class JsonRequestWriterTest {
                         "493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef",
                         "40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"
                     ],
-                    "kinds": [ -1, 0, 1, 21 ],
+                    "kinds": [ 4294967295, 0, 1, 21 ],
                     "#e": [
                         "5c83da77af1dec6d7289834998ad7aafbd9e2191396d75ec3cc27f5a77226f36",
                         "40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e"
