@@ -58,13 +58,12 @@ public final class JsonReader {
     /**
      * Reads profile metadata, the content of a kind {@code 0} event.
      *
-     * <p>Properties that are missing or {@code null} keep their value on the builder. Unknown
-     * properties are ignored.
+     * <p>Metadata is read leniently: properties that are missing, {@code null} or of the wrong
+     * type keep their value on the builder, and unknown properties are ignored.
      *
      * @param val      the JSON object
      * @param metadata the builder to populate
      * @return the parsed metadata
-     * @throws IllegalArgumentException if a known property has an invalid type
      */
     public static ProfileMetadata fromJson(String val, ProfileMetadata.Builder metadata) {
         return JsonResponseReader.fromJson(val, metadata);

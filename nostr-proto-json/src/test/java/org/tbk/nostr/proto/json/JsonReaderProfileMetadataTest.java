@@ -2,8 +2,9 @@ package org.tbk.nostr.proto.json;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.tbk.nostr.proto.ProfileMetadata;
+import tools.jackson.jr.private_.JacksonException;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -59,21 +60,42 @@ class JsonReaderProfileMetadataTest {
     }
 
     @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {
-            "{ \"name\" : 1 }                 | Expected property 'name' to be a string",
-            "{ \"name\" : true }              | Expected property 'name' to be a string",
-            "{ \"name\" : [ \"name\" ] }      | Expected property 'name' to be a string",
-            "{ \"name\" : { } }               | Expected property 'name' to be a string",
-            "{ \"display_name\" : 1 }         | Expected property 'display_name' to be a string",
-            "{ \"lud16\" : 1.5 }              | Expected property 'lud16' to be a string",
-            "{ \"bot\" : \"true\" }           | Expected property 'bot' to be a boolean",
-            "{ \"bot\" : 1 }                  | Expected property 'bot' to be a boolean",
-            "{ \"bot\" : [ true ] }           | Expected property 'bot' to be a boolean",
+    @ValueSource(strings = {
+            "\"name\" : 1",
+            "\"name\" : true",
+            "\"name\" : [ \"other\" ]",
+            "\"name\" : { }",
+            "\"about\" : 1.5",
+            "\"bot\" : \"false\"",
+            "\"bot\" : 0",
+            "\"bot\" : [ false ]",
+            "\"bot\" : { }",
     })
-    void itShouldFailOnInvalidPropertyType(String json, String message) {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> JsonReader.fromJson(json, ProfileMetadata.newBuilder()));
+    void itShouldIgnorePropertiesWithInvalidType(String invalidProperty) {
+        ProfileMetadata metadata = JsonReader.fromJson("""
+                { %s, "website" : "https://www.example.com" }
+                """.formatted(invalidProperty), prefilledBuilder());
 
-        assertThat(e.getMessage(), is(message));
+        assertThat(metadata, is(prefilledBuilder()
+                .setWebsite("https://www.example.com")
+                .build()));
+    }
+
+    @Test
+    void itShouldFailOnMalformedJson() {
+        assertThrows(JacksonException.class, () -> JsonReader.fromJson("not json", ProfileMetadata.newBuilder()));
+        assertThrows(JacksonException.class, () -> JsonReader.fromJson("{ \"name\" : ", ProfileMetadata.newBuilder()));
+    }
+
+    @Test
+    void itShouldFailOnNonObjectJson() {
+        assertThrows(JacksonException.class, () -> JsonReader.fromJson("[ ]", ProfileMetadata.newBuilder()));
+        assertThrows(JacksonException.class, () -> JsonReader.fromJson("\"name\"", ProfileMetadata.newBuilder()));
+    }
+
+    @Test
+    void itShouldFailOnTrailingContent() {
+        assertThrows(IllegalArgumentException.class,
+                () -> JsonReader.fromJson("{ \"name\" : \"name\" } { }", ProfileMetadata.newBuilder()));
     }
 }

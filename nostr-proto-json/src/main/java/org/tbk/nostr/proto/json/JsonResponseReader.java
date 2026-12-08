@@ -142,25 +142,21 @@ final class JsonResponseReader {
     private static ProfileMetadata metadataFromMap(Map<String, Object> map, ProfileMetadata.Builder builder) {
         for (Descriptors.FieldDescriptor field : builder.getDescriptorForType().getFields()) {
             Object value = map.get(field.getJsonName());
-            // a missing or null property keeps the current value on the builder
-            if (value != null) {
-                builder.setField(field, checkMetadataValueType(field, value));
+            // metadata is free-form user content: a missing, null or mistyped property
+            // keeps the current value on the builder instead of failing the whole profile
+            if (hasMetadataValueType(field, value)) {
+                builder.setField(field, value);
             }
         }
 
         return builder.build();
     }
 
-    private static Object checkMetadataValueType(Descriptors.FieldDescriptor field, Object value) {
-        String expectedType = switch (field.getJavaType()) {
-            case STRING -> value instanceof String ? null : "string";
-            case BOOLEAN -> value instanceof Boolean ? null : "boolean";
+    private static boolean hasMetadataValueType(Descriptors.FieldDescriptor field, Object value) {
+        return switch (field.getJavaType()) {
+            case STRING -> value instanceof String;
+            case BOOLEAN -> value instanceof Boolean;
             default -> throw new IllegalStateException("Unsupported metadata type: " + field.getJavaType());
         };
-        if (expectedType != null) {
-            throw new IllegalArgumentException("Expected property '%s' to be a %s"
-                    .formatted(field.getJsonName(), expectedType));
-        }
-        return value;
     }
 }
