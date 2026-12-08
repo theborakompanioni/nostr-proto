@@ -1,40 +1,69 @@
-
 # Deployment
 
-### Maven Central
-All modules are released together as a single Maven Central deployment: each module is staged into
-the shared `build/staging-deploy` directory of the root project, and `jreleaserDeploy` uploads them
-as one bundle. Either all modules are published or none.
+All modules are deployed to Maven Central in one go with [JReleaser](https://jreleaser.org/) (see `deploy.gradle`):
+every module publishes to a single staging repository (`build/staging-deploy`), which is then deployed by `jreleaserDeploy`.
 
-Publish all modules to Maven Central (notice params `signing.password`):
+- **Release versions** (e.g. `0.6.0`) are uploaded as **one** deployment to the Central Portal, validated, and must
+  then be published manually on https://central.sonatype.com/publishing.
+- **Snapshot versions** (e.g. `0.6.0-SNAPSHOT`) are deployed to https://central.sonatype.com/repository/maven-snapshots/.
+
+Release tags have no "v" prefix (e.g. `0.6.0`), hence the version must be passed explicitly with `-Prelease.version`.
+
+
+## From GitHub (recommended)
+Workflow [deploy.yml](.github/workflows/deploy.yml) runs the complete build (incl. all tests) and then deploys.
+The deploy job waits for approval in the environment `maven-central`.
+
+- **Release**: push a release tag, e.g. `git tag 0.6.0 && git push origin 0.6.0`.
+  After the deployment has been validated, publish it on https://central.sonatype.com/publishing.
+- **Snapshot**: run the workflow manually ("Actions" → "Deploy" → "Run workflow") on the branch to deploy
+  and enter a snapshot version, e.g. `0.6.0-SNAPSHOT`.
+
+### One-time setup
+1. Enable snapshots for the namespace `io.github.theborakompanioni` on https://central.sonatype.com/publishing/namespaces
+   ("Enable SNAPSHOTs").
+2. Generate a Central Portal user token, see https://central.sonatype.org/publish/generate-portal-token/
+3. Create a signing (sub-)key dedicated to CI and publish its public key, e.g. to `keys.openpgp.org`.
+4. Create the environment `maven-central` ("Settings" → "Environments") with yourself as required reviewer,
+   restrict it to deployment from tags and selected branches, and add these environment secrets:
+   - `MAVEN_CENTRAL_USERNAME`: username of the Portal user token
+   - `MAVEN_CENTRAL_TOKEN`: password of the Portal user token
+   - `SIGNING_KEY`: the ascii-armored private signing key (`gpg --armor --export-secret-subkeys <KEYID>!`)
+   - `SIGNING_PASSWORD`: the passphrase of the signing key
+
+
+## Locally
+Deploy a snapshot:
 ```sh
-./gradlew --no-parallel \
+./gradlew --no-parallel -Prelease.version=0.6.0-SNAPSHOT \
+    clean assemble \
+    publishNebulaPublicationToStagingDeployRepository \
+    jreleaserDeploy
+```
+
+Deploy a release (notice param `signing.password`):
+```sh
+./gradlew --no-parallel -Prelease.version=0.6.0 \
     clean assemble \
     sign -Psigning.password=secret \
     publishNebulaPublicationToStagingDeployRepository \
-    jreleaserDeploy -Prelease.version=1.0.0
+    jreleaserDeploy
 ```
 
-Deployment is only active for release versions; snapshot versions are skipped.
-
-Verify the bundle without uploading it (written to `build/jreleaser/deploy/`):
-```sh
-./gradlew --no-parallel \
-    clean assemble \
-    publishNebulaPublicationToStagingDeployRepository \
-    jreleaserDeploy --dryrun -Prelease.version=1.0.0
-```
+Add `--dryrun` to `jreleaserDeploy` to verify everything without uploading anything.
 
 In your local `~/.jreleaser/config.properties` you need
 ```properties
-JRELEASER_MAVENCENTRAL_USERNAME=<YOUR_USERNAME>
-JRELEASER_MAVENCENTRAL_TOKEN=<YOUR_TOKEN>
-
-JRELEASER_GITHUB_TOKEN=DO_NOT_SET_REAL_TOKEN_FOR_NOW___THIS_IS_JUST_TO_MAKE_THE_BUILD_HAPPY
+JRELEASER_MAVENCENTRAL_USERNAME=<token username>
+JRELEASER_MAVENCENTRAL_TOKEN=<token password>
+JRELEASER_NEXUS2_USERNAME=<token username>
+JRELEASER_NEXUS2_PASSWORD=<token password>
 ```
+No GitHub token is required: JReleaser neither creates tags nor GitHub releases.
+
 
 ## Resources
-- Maven Central Publish Guide: https://central.sonatype.org/publish/publish-portal-api/
-- https://discuss.gradle.org/t/how-to-publish-artifacts-signatures-asc-files-using-maven-publish-plugin/7422/24
-- JReleaser (GitHub): https://github.com/jreleaser/jreleaser
 - JReleaser (Docs): https://jreleaser.org/guide/latest/examples/maven/maven-central.html
+- Central Publisher Portal: https://central.sonatype.com/publishing
+- Publishing snapshots: https://central.sonatype.org/publish/publish-portal-snapshots/
+- Signing in-memory keys: https://docs.gradle.org/current/userguide/signing_plugin.html#sec:in-memory-keys
