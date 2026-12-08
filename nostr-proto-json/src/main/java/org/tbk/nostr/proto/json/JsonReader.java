@@ -58,8 +58,8 @@ public final class JsonReader {
     /**
      * Reads profile metadata, the content of a kind {@code 0} event.
      *
-     * <p>Properties missing from the JSON keep their value on the builder. Unknown properties are
-     * ignored.
+     * <p>Properties that are missing or {@code null} keep their value on the builder. Unknown
+     * properties are ignored.
      *
      * @param val      the JSON object
      * @param metadata the builder to populate

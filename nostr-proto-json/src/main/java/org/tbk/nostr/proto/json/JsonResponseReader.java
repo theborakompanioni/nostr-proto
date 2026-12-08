@@ -4,7 +4,6 @@ import com.google.protobuf.ByteString;
 import com.google.protobuf.Descriptors;
 import org.tbk.nostr.proto.*;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -141,12 +140,27 @@ final class JsonResponseReader {
     }
 
     private static ProfileMetadata metadataFromMap(Map<String, Object> map, ProfileMetadata.Builder builder) {
-        List<Descriptors.FieldDescriptor> fields = builder.getDescriptorForType().getFields();
-
-        fields.stream()
-                .filter(it -> map.containsKey(it.getJsonName()))
-                .forEach(it -> builder.setField(it, map.get(it.getJsonName())));
+        for (Descriptors.FieldDescriptor field : builder.getDescriptorForType().getFields()) {
+            Object value = map.get(field.getJsonName());
+            // a missing or null property keeps the current value on the builder
+            if (value != null) {
+                builder.setField(field, checkMetadataValueType(field, value));
+            }
+        }
 
         return builder.build();
+    }
+
+    private static Object checkMetadataValueType(Descriptors.FieldDescriptor field, Object value) {
+        String expectedType = switch (field.getJavaType()) {
+            case STRING -> value instanceof String ? null : "string";
+            case BOOLEAN -> value instanceof Boolean ? null : "boolean";
+            default -> throw new IllegalStateException("Unsupported metadata type: " + field.getJavaType());
+        };
+        if (expectedType != null) {
+            throw new IllegalArgumentException("Expected property '%s' to be a %s"
+                    .formatted(field.getJsonName(), expectedType));
+        }
+        return value;
     }
 }
