@@ -68,7 +68,8 @@ No GitHub token is required: JReleaser neither creates tags nor GitHub releases.
 Shortcuts:
 - `just deploy-snapshot 0.6.0-SNAPSHOT`: deploy a snapshot
 - `just deploy-dry-run <version> [gradle args]`: verify a deployment without uploading anything. Artifacts are only
-  signed if signing is configured, so pass e.g. `-Psigning.password=secret` to include signing in a release check:
+  signed if signing is configured, so pass e.g. `-Psigning.password="$SIGNING_PASSWORD"` (read it with
+  `read -rs SIGNING_PASSWORD` to keep it out of the shell history) to include signing in a release check:
   Maven Central requires signatures, but neither the dry run nor JReleaser verifies them.
 - `just install 0.6.0-SNAPSHOT`: install all modules into the local maven repository (`~/.m2`)
 
