@@ -120,10 +120,11 @@ deploy-snapshot-github version branch='': (_require-snapshot-version version)
     echo "Deploying '{{version}}' from branch '$branch' (as pushed to github) - approve the deployment in the workflow run."
     gh workflow run deploy.yml --ref "$branch" -f version="{{version}}"
 
-# verify a deployment without uploading anything, e.g. `just deploy-dry-run 0.6.0`
+# verify a deployment without uploading anything, e.g. `just deploy-dry-run 0.6.0 -Psigning.password=secret`
+# (artifacts are only signed if signing is configured, see publish.gradle)
 [group("release")]
-deploy-dry-run version:
-    @./gradlew --no-parallel -Prelease.version={{version}} clean assemble publishNebulaPublicationToStagingDeployRepository jreleaserDeploy --dryrun
+deploy-dry-run version *args:
+    @./gradlew --no-parallel -Prelease.version={{version}} {{args}} clean assemble sign publishNebulaPublicationToStagingDeployRepository jreleaserDeploy --dryrun
 
 # install all modules into the local maven repository (~/.m2), e.g. `just install 0.6.0-SNAPSHOT`
 [group("release")]
