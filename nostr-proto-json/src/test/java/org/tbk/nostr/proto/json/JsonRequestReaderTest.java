@@ -516,4 +516,30 @@ class JsonRequestReaderTest {
 
         assertThat(exception.getMessage(), is("Expected event to be a JSON object"));
     }
+
+    @Test
+    void itShouldReadRequestViaJsonReader() {
+        Request request = JsonReader.fromJson("""
+                ["CLOSE", "subscription_id"]
+                """, Request.newBuilder());
+
+        assertThat(request.getKindCase(), is(Request.KindCase.CLOSE));
+        assertThat(request.getClose().getId(), is("subscription_id"));
+    }
+
+    @Test
+    void itShouldFailToParseEmptyRequest() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonReader.fromJson("[]", Request.newBuilder()));
+
+        assertThat(e.getMessage(), is("Could not parse passed arg"));
+    }
+
+    @Test
+    void itShouldFailToParseRequestWithKindNotSetCommand() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonReader.fromJson("[\"KIND_NOT_SET\"]", Request.newBuilder()));
+
+        assertThat(e.getMessage(), is("Kind not set"));
+    }
 }

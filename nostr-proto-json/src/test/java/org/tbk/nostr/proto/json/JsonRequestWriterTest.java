@@ -20,6 +20,7 @@ import java.util.Map;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JsonRequestWriterTest {
     private static final Signer testSigner = SimpleSigner.fromPrivateKeyHex("958c7ed568943914f3763e1034883710d8d33eb2ad20b41b0db7babff50a238e");
@@ -580,5 +581,42 @@ class JsonRequestWriterTest {
                   "lud16": "lud16@example.com"
                 }
                 """)));
+    }
+
+    @Test
+    void itShouldWriteRequestViaJsonWriter() {
+        String json = JsonWriter.toJson(Request.newBuilder()
+                .setClose(CloseRequest.newBuilder().setId("subscription_id").build())
+                .build());
+
+        assertThat(json, is("[\"CLOSE\",\"subscription_id\"]"));
+    }
+
+    @Test
+    void itShouldWriteMetadataViaJsonWriter() {
+        String json = JsonWriter.toJson(ProfileMetadata.newBuilder()
+                .setName("name")
+                .setBot(true)
+                .build());
+
+        assertThat(json, is("{\"name\":\"name\",\"bot\":true}"));
+    }
+
+    @Test
+    void itShouldWriteEmptyMetadataAsEmptyObject() {
+        String json = JsonWriter.toJson(ProfileMetadata.newBuilder()
+                .setName("")
+                .setBot(false)
+                .build());
+
+        assertThat(json, is("{}"));
+    }
+
+    @Test
+    void itShouldFailToWriteRequestWithoutKind() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonWriter.toJson(Request.newBuilder().build()));
+
+        assertThat(e.getMessage(), is("Kind not set"));
     }
 }

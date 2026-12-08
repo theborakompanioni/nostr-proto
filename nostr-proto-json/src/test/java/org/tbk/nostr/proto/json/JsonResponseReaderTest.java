@@ -544,4 +544,20 @@ class JsonResponseReaderTest {
 
         assertThat(exception.getMessage(), is("Expected count result to be a JSON object"));
     }
+
+    @Test
+    void itShouldFailToParseEmptyResponse() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonReader.fromJson("[]", Response.newBuilder()));
+
+        assertThat(e.getMessage(), is("Could not parse passed arg"));
+    }
+
+    @Test
+    void itShouldFailToParseResponseWithKindNotSetCommand() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonReader.fromJson("[\"KIND_NOT_SET\"]", Response.newBuilder()));
+
+        assertThat(e.getMessage(), is("Kind not set"));
+    }
 }

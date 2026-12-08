@@ -10,6 +10,7 @@ import tools.jackson.jr.ob.JSON;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class JsonResponseWriterTest {
     private static final Signer testSigner = SimpleSigner.fromPrivateKeyHex("958c7ed568943914f3763e1034883710d8d33eb2ad20b41b0db7babff50a238e");
@@ -204,5 +205,13 @@ class JsonResponseWriterTest {
                   "challenge"
                 ]
                 """)));
+    }
+
+    @Test
+    void itShouldFailToWriteResponseWithoutKind() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonWriter.toJson(Response.newBuilder().build()));
+
+        assertThat(e.getMessage(), is("Kind not set"));
     }
 }
