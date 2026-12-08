@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deploy all modules as a single Maven Central deployment from GitHub Actions on release tags (see `deploy.md`)
 
 ### Fixed
+- Write `created_at` and `kind` of events as unsigned numbers, matching the serialization for signing; reject negative values when reading
 - Serialize events for signing with lowercase escapes for control characters, matching other implementations
 - Report malformed tags with an `IllegalArgumentException`
 - Read profile metadata leniently: `null` and mistyped properties keep the builder's value

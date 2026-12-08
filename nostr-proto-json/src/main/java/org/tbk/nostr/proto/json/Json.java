@@ -13,6 +13,7 @@ import tools.jackson.jr.ob.JSON;
 import tools.jackson.jr.ob.JSONComposer;
 import tools.jackson.jr.ob.comp.ArrayComposer;
 
+import java.math.BigInteger;
 import java.util.*;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -167,8 +168,8 @@ final class Json {
         return event
                 .setId(ByteString.fromHex(String.valueOf(map.get(eventIdField.getJsonName()))))
                 .setPubkey(ByteString.fromHex(String.valueOf(map.get(eventPubkeyField.getJsonName()))))
-                .setCreatedAt(Long.parseLong(String.valueOf(map.get(eventCreatedAtField.getJsonName()))))
-                .setKind(Integer.parseInt(String.valueOf(map.get(eventKindField.getJsonName())), 10))
+                .setCreatedAt(Long.parseUnsignedLong(String.valueOf(map.get(eventCreatedAtField.getJsonName()))))
+                .setKind(Integer.parseUnsignedInt(String.valueOf(map.get(eventKindField.getJsonName()))))
                 .addAllTags(tagsFromList(tags))
                 .setContent(String.valueOf(map.get(eventContentField.getJsonName())))
                 .setSig(ByteString.fromHex(String.valueOf(map.get(eventSigField.getJsonName()))))
@@ -188,10 +189,10 @@ final class Json {
                         event.setPubkey(ByteString.fromHex(String.valueOf(value)));
                         break;
                     case "kind":
-                        event.setKind(Integer.parseInt(String.valueOf(value), 10));
+                        event.setKind(Integer.parseUnsignedInt(String.valueOf(value)));
                         break;
                     case "created_at":
-                        event.setCreatedAt(Long.parseLong(String.valueOf(value)));
+                        event.setCreatedAt(Long.parseUnsignedLong(String.valueOf(value)));
                         break;
                     case "content":
                         event.setContent(String.valueOf(value));
@@ -268,13 +269,18 @@ final class Json {
         Map<String, Object> builder = new LinkedHashMap<>();
         builder.put(eventIdField.getJsonName(), HexFormat.of().formatHex(val.getId().toByteArray()));
         builder.put(eventPubkeyField.getJsonName(), HexFormat.of().formatHex(val.getPubkey().toByteArray()));
-        builder.put(eventCreatedAtField.getJsonName(), val.getCreatedAt());
-        builder.put(eventKindField.getJsonName(), val.getKind());
+        // unsigned (uint64/uint32), like the serialization for signing
+        builder.put(eventCreatedAtField.getJsonName(), unsignedNumber(val.getCreatedAt()));
+        builder.put(eventKindField.getJsonName(), Integer.toUnsignedLong(val.getKind()));
         builder.put(eventTagsField.getJsonName(), listFromTags(val.getTagsList()));
         builder.put(eventContentField.getJsonName(), val.getContent());
         builder.put(eventSigField.getJsonName(), HexFormat.of().formatHex(val.getSig().toByteArray()));
 
         return Collections.unmodifiableMap(builder);
+    }
+
+    private static Number unsignedNumber(long value) {
+        return value >= 0 ? value : new BigInteger(Long.toUnsignedString(value));
     }
 
     static List<List<String>> listFromTags(List<TagValue> tags) {
