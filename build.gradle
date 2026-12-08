@@ -180,9 +180,10 @@ subprojects {
 
     // Coverage instrumentation slows down every test run, so only enable it when coverage is
     // needed: for a report, for verification, or for `check`/`build`, which verify coverage
-    // (-Pcoverage forces it). A plain `test` run stays fast.
+    // (-Pcoverage forces it). A plain `test` run stays fast. A bare `./gradlew` runs the default tasks.
+    def requestedTasks = gradle.startParameter.taskNames ?: rootProject.defaultTasks
     def coverageEnabled = providers.gradleProperty('coverage').isPresent()
-            || gradle.startParameter.taskNames.any {
+            || requestedTasks.any {
                 def name = it.toLowerCase().tokenize(':').last()
                 name in ['build', 'check'] || name.startsWith('jacocotest')
             }
