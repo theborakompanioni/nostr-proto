@@ -3,7 +3,7 @@
 
 Signing artifacts
 ```sh
-./gradlew clean sign -Psigning.password=secret
+./gradlew --no-configuration-cache clean sign -Psigning.password=secret
 ```
 
 In your local `~/.gradle/gradle.properties` you need
@@ -16,20 +16,20 @@ signing.secretKeyRingFile=/home/user/.gnupg/secring.gpg
 ### Local Staging Deploy Repository
 e.g. to publish all modules to the local staging deploy repository (`build/staging-deploy` of the root project):
 ```sh
-./gradlew publishNebulaPublicationToStagingDeployRepository -Prelease.version=1.0.0-SNAPSHOT
+./gradlew --no-configuration-cache publishNebulaPublicationToStagingDeployRepository -Prelease.version=1.0.0-SNAPSHOT
 ```
 ```sh
-./gradlew publishNebulaPublicationToStagingDeployRepository -Prelease.useLastTag=true
+./gradlew --no-configuration-cache publishNebulaPublicationToStagingDeployRepository -Prelease.useLastTag=true
 ```
 
 ### Local Maven Repository
 e.g. to publish to your local maven repository:
 ```sh
-./gradlew publishNebulaPublicationToMavenLocal -Prelease.version=0.6.0-SNAPSHOT
+./gradlew --no-configuration-cache publishNebulaPublicationToMavenLocal -Prelease.version=0.6.0-SNAPSHOT
 ```
 Shortcut: `just install 0.6.0-SNAPSHOT`.
 ```sh
-./gradlew publishNebulaPublicationToMavenLocal -Prelease.useLastTag=true
+./gradlew --no-configuration-cache publishNebulaPublicationToMavenLocal -Prelease.useLastTag=true
 ```
 
 

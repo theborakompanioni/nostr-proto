@@ -8,7 +8,7 @@ apply plugin: 'com.netflix.nebula.publish-verification'
 // If 'signingKey' holds a signing subkey (exported with `gpg --export-secret-subkeys`), its id must be passed
 // as 'signingKeyId' (e.g. ORG_GRADLE_PROJECT_signingKeyId), otherwise gradle cannot find the secret key.
 // Resolve the flag at configuration time: accessing `project` from an `onlyIf` predicate
-// breaks the configuration cache (and thus release builds, which run without --no-configuration-cache).
+// breaks the configuration cache.
 // Blank values count as absent: GitHub passes unset secrets as empty strings.
 def nonBlankProperty = { String name -> (findProperty(name) as String)?.trim() ?: null }
 def inMemorySigningKey = nonBlankProperty('signingKey')
@@ -29,6 +29,8 @@ tasks.withType(Sign).configureEach {
 
 // The nebula publish-verification plugin captures project state in pom generation.
 // Publishing is an explicit, infrequent operation, so opt out of the configuration cache for it.
+// Gradle still reports every captured object as a problem, so the just recipes and the deploy workflow
+// pass --no-configuration-cache to keep the output readable.
 tasks.withType(org.gradle.api.publish.maven.tasks.GenerateMavenPom).configureEach {
     notCompatibleWithConfigurationCache('nebula publish-verification plugin is not configuration-cache compatible')
 }
