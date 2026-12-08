@@ -87,6 +87,15 @@ final class Json {
         throw new IllegalArgumentException("Expected %s to be a JSON object".formatted(description));
     }
 
+    static List<Object> asJsonArray(Object value, String name) {
+        if (value instanceof List<?>) {
+            @SuppressWarnings("unchecked")
+            List<Object> list = (List<Object>) value;
+            return list;
+        }
+        throw new IllegalArgumentException("Expected property '%s' to be an array".formatted(name));
+    }
+
     private static void assertNoTrailingContent(String val) {
         int end = findEndOfJsonValue(val);
         if (end < 0) {
@@ -329,16 +338,16 @@ final class Json {
     static Filter filterFromMap(Map<String, Object> map, Filter.Builder builder) {
         // NIP-01: an empty list must not be treated as if it were absent, so a present list is
         // always set (even if empty) and an absent or null one is left unset.
-        @SuppressWarnings("unchecked")
-        Optional<IdList> ids = Optional.ofNullable((List<Object>) map.get(filterIdsField.getJsonName()))
+        Optional<IdList> ids = Optional.ofNullable(map.get(filterIdsField.getJsonName()))
+                .map(it -> asJsonArray(it, filterIdsField.getJsonName()))
                 .map(Json::idListFrom);
 
-        @SuppressWarnings("unchecked")
-        Optional<IdList> authors = Optional.ofNullable((List<Object>) map.get(filterAuthorsField.getJsonName()))
+        Optional<IdList> authors = Optional.ofNullable(map.get(filterAuthorsField.getJsonName()))
+                .map(it -> asJsonArray(it, filterAuthorsField.getJsonName()))
                 .map(Json::idListFrom);
 
-        @SuppressWarnings("unchecked")
-        Optional<KindList> kinds = Optional.ofNullable((List<Object>) map.get(filterKindsField.getJsonName()))
+        Optional<KindList> kinds = Optional.ofNullable(map.get(filterKindsField.getJsonName()))
+                .map(it -> asJsonArray(it, filterKindsField.getJsonName()))
                 .map(list -> KindList.newBuilder()
                         .addAllValues(list.stream()
                                 .map(it -> parseUnsignedInt(it, filterKindsField.getJsonName()))
@@ -352,8 +361,7 @@ final class Json {
                 .filter(entry -> entry.getKey().length() > 1 && entry.getKey().startsWith("#"))
                 .filter(entry -> entry.getValue() != null)
                 .map(entry -> {
-                    @SuppressWarnings("unchecked")
-                    List<String> tagValues = ((List<Object>) entry.getValue()).stream()
+                    List<String> tagValues = asJsonArray(entry.getValue(), entry.getKey()).stream()
                             .map(String::valueOf)
                             .distinct()
                             .collect(Collectors.toList());

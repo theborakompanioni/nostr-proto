@@ -519,6 +519,19 @@ class JsonRequestReaderTest {
     }
 
     @Test
+    void itShouldFailToParseFilterWithNonArrayLists() {
+        for (String property : List.of("ids", "authors", "kinds", "#e")) {
+            for (String value : List.of("\"not-an-array\"", "1", "true", "{}")) {
+                IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> JsonRequestReader.fromJson("""
+                        ["REQ", "subscription_id", { "%s": %s }]
+                        """.formatted(property, value), Request.newBuilder()));
+
+                assertThat(exception.getMessage(), is("Expected property '%s' to be an array".formatted(property)));
+            }
+        }
+    }
+
+    @Test
     void itShouldFailToParseNonObjectEvent() {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () -> JsonRequestReader.fromJson("""
                 ["EVENT", "not-an-object"]
