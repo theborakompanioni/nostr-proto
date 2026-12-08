@@ -52,6 +52,9 @@ Deploy a release (notice param `signing.password`):
 
 Add `--dryrun` to `jreleaserDeploy` to verify everything without uploading anything.
 
+Shortcuts: `just deploy-snapshot 0.6.0-SNAPSHOT` deploys a snapshot, `just deploy-dry-run <version>` verifies a
+deployment without uploading anything.
+
 In your local `~/.jreleaser/config.properties` you need
 ```properties
 JRELEASER_MAVENCENTRAL_USERNAME=<token username>
