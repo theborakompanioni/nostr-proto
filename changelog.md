@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Serialize event and filter JSON in a deterministic order
-- Release all modules as a single Maven Central deployment
+- Deploy all modules as a single Maven Central deployment from GitHub Actions on release tags (see `deploy.md`)
 
 ### Fixed
 - Serialize events for signing with lowercase escapes for control characters, matching other implementations
