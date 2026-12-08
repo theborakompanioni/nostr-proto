@@ -32,7 +32,7 @@ clean:
 # compile the project
 [group("development")]
 build:
-    @./gradlew build -x test
+    @./gradlew build -x test -x jacocoTestCoverageVerification
 
 # list dependency tree of this project
 [group("development")]

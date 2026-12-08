@@ -178,14 +178,18 @@ subprojects {
         useJUnitPlatform()
     }
 
-    // Coverage instrumentation slows down every single test run, while reports are only
-    // needed on demand. Enable it when a report or verification is requested
-    // (-Pcoverage forces it).
+    // Coverage instrumentation slows down every test run, so only enable it when coverage is
+    // needed: for a report, for verification, or for `check`/`build`, which verify coverage
+    // (-Pcoverage forces it). A plain `test` run stays fast.
     def coverageEnabled = providers.gradleProperty('coverage').isPresent()
             || gradle.startParameter.taskNames.any {
-                def name = it.toLowerCase()
-                name.contains('jacocotestreport') || name.contains('jacocotestcoverageverification')
+                def name = it.toLowerCase().tokenize(':').last()
+                name in ['build', 'check'] || name.startsWith('jacocotest')
             }
+
+    tasks.named('check') {
+        dependsOn jacocoTestCoverageVerification
+    }
 
     jacocoTestReport {
         dependsOn test // tests are required to run before generating the report
