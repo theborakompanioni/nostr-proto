@@ -111,6 +111,12 @@ deploy-snapshot version:
     @case "{{version}}" in *-SNAPSHOT) ;; *) echo "error: version must end with '-SNAPSHOT', e.g. '0.6.0-SNAPSHOT'" >&2; exit 1;; esac
     @./gradlew --no-parallel -Prelease.version={{version}} clean assemble publishNebulaPublicationToStagingDeployRepository jreleaserDeploy
 
+# install all modules into the local maven repository (~/.m2), e.g. `just install 0.6.0-SNAPSHOT`
+[group("release")]
+install version:
+    @case "{{version}}" in *-SNAPSHOT) ;; *) echo "error: version must end with '-SNAPSHOT', e.g. '0.6.0-SNAPSHOT'" >&2; exit 1;; esac
+    @./gradlew -Prelease.version={{version}} publishNebulaPublicationToMavenLocal
+
 # verify a deployment without uploading anything, e.g. `just deploy-dry-run 0.6.0`
 [group("release")]
 deploy-dry-run version:

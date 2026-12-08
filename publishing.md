@@ -25,8 +25,9 @@ e.g. to publish all modules to the local staging deploy repository (`build/stagi
 ### Local Maven Repository
 e.g. to publish to your local maven repository:
 ```sh
-./gradlew publishNebulaPublicationToMavenLocal -Prelease.stage=SNAPSHOT -Prelease.scope=patch
+./gradlew publishNebulaPublicationToMavenLocal -Prelease.version=0.6.0-SNAPSHOT
 ```
+Shortcut: `just install 0.6.0-SNAPSHOT`.
 ```sh
 ./gradlew publishNebulaPublicationToMavenLocal -Prelease.useLastTag=true
 ```
