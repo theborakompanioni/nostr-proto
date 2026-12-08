@@ -1,26 +1,44 @@
+// Deploys all published modules with JReleaser, see deploy.md
+//
+// All modules publish to a single staging repository in the root project's build directory
+// (task 'publishNebulaPublicationToStagingDeployRepository'), which is deployed in one go:
+// - release versions: one deployment to the Central Portal, which must be published manually in the Portal
+// - snapshot versions: uploaded to the Central Portal snapshot repository
 apply plugin: 'org.jreleaser'
 
+def stagingDeployDir = layout.buildDirectory.dir('staging-deploy').get().asFile
+
+// make 'clean' remove staged artifacts and jreleaser output of previous runs,
+// otherwise they would be deployed again (e.g. snapshots along with a release)
+// (registered as targets instead of in a 'doLast' closure, which breaks the configuration cache)
+tasks.named('clean', Delete).configure {
+    delete stagingDeployDir
+    delete layout.buildDirectory.dir('jreleaser')
+}
+
 jreleaser {
-    dryrun = false
     gitRootSearch = true
     strict = true
 
+    project {
+        description = 'Protobuf definitions of nostr messages with JSON serialization.'
+        links {
+            homepage = 'https://github.com/theborakompanioni/nostr-proto'
+        }
+        license = 'Apache-2.0'
+        inceptionYear = '2025'
+        authors = ['theborakompanioni']
+    }
+
     signing {
-        active = 'NEVER' // done with nebula
+        active = 'NEVER' // artifacts are signed with gradle's signing plugin (see publish.gradle)
     }
 
     release {
         github {
-            enabled = true
-            commitAuthor {
-                name = 'theborakompanioni'
-                email = 'theborakompanioni+github@gmail.com'
-            }
-            prerelease {
-                enabled = true
-            }
-            draft = true
-            overwrite = false
+            // releases and tags are created manually - no token with write access required
+            skipTag = true
+            skipRelease = true
         }
     }
 
@@ -30,8 +48,23 @@ jreleaser {
                 'release-deploy' {
                     active = 'RELEASE'
                     url = 'https://central.sonatype.com/api/v1/publisher'
-                    stagingRepository(layout.buildDirectory.dir('staging-deploy').get().toString())
-                    sign = false // done with nebula
+                    // upload and validate only: the deployment must be published manually in the Central Portal
+                    stage = 'UPLOAD'
+                    sign = false // done with gradle's signing plugin
+                    stagingRepository(stagingDeployDir.path)
+                }
+            }
+            nexus2 {
+                'snapshot-deploy' {
+                    active = 'SNAPSHOT'
+                    url = 'https://central.sonatype.com/repository/maven-snapshots/'
+                    snapshotUrl = 'https://central.sonatype.com/repository/maven-snapshots/'
+                    snapshotSupported = true
+                    applyMavenCentralRules = true
+                    sign = false // snapshots are not required to be signed
+                    closeRepository = true
+                    releaseRepository = true
+                    stagingRepository(stagingDeployDir.path)
                 }
             }
         }
