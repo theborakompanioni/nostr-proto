@@ -27,6 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Write `created_at` and `kind` of events as unsigned numbers, matching the serialization for signing; reject negative values when reading
+- Sign with a subkey in CI (`signingKeyId`) and treat unset (blank) signing secrets as absent
 - Serialize events for signing with lowercase escapes for control characters, matching other implementations
 - Report malformed tags with an `IllegalArgumentException`
 - Read profile metadata leniently: `null` and mistyped properties keep the builder's value
