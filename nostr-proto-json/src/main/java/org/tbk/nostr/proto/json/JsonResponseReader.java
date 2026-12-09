@@ -103,14 +103,16 @@ final class JsonResponseReader {
 
     /**
      * Returns the optional {@code params} of an {@code OK} or {@code CLOSED} message, or an empty
-     * string if absent. It is meant to be a string; other values are converted with
-     * {@link String#valueOf(Object)}, the only conversion of the reader (see {@link JsonReader}).
+     * string if absent. NIP-01 defines it as a string; for compatibility, other values are kept as
+     * their JSON text (see {@link Json#jsonTextOf(Object)}), the only conversion of the reader.
      */
     private static String paramsFrom(List<Object> message, int index) {
-        if (message.size() <= index || message.get(index) == null) {
-            return "";
-        }
-        return String.valueOf(message.get(index));
+        Object value = message.size() > index ? message.get(index) : null;
+        return switch (value) {
+            case null -> "";
+            case String s -> s;
+            default -> Json.jsonTextOf(value);
+        };
     }
 
     private static CountResult countFromMap(Map<String, Object> map, CountResult.Builder builder) {

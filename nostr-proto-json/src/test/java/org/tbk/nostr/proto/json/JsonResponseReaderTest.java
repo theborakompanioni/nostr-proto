@@ -2,6 +2,8 @@ package org.tbk.nostr.proto.json;
 
 import com.google.protobuf.ByteString;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.tbk.nostr.proto.*;
 
 import java.net.URI;
@@ -603,11 +605,30 @@ class JsonResponseReaderTest {
         assertThat(numeric.getClosed().getParams(), is("2500"));
         assertThat(nullParams.getOk().getParams(), is(""));
 
-        // documented: converted with String.valueOf, not as JSON
-        Response objectParams = JsonReader.fromJson("""
-                ["OK", "b1a649ebe8b435ec71d3784793f3bbf4b93e64e17568a741aecd4c7ddeafce30", true, "", {"a":1}]
-                """, Response.newBuilder());
-        assertThat(objectParams.getOk().getParams(), is("{a=1}"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "\"1000\"         | 1000",
+            "1000             | 1000",
+            "1000.0           | 1000",
+            "1e3              | 1000",
+            "1.5              | 1.5",
+            "-1               | -1",
+            "true             | true",
+            "{\"a\":[1,2.5]}  | {\"a\":[1,2.5]}",
+            "[\"x\",1]        | [\"x\",1]",
+            "1e2147483647     | 1E+2147483647"})
+    void itShouldKeepNonStringParamsAsJsonText(String params, String expected) {
+        Response ok = JsonReader.fromJson("""
+                ["OK", "b1a649ebe8b435ec71d3784793f3bbf4b93e64e17568a741aecd4c7ddeafce30", false, "rate-limited: slow down", %s]
+                """.formatted(params), Response.newBuilder());
+        Response closed = JsonReader.fromJson("""
+                ["CLOSED", "sub1", "rate-limited: slow down", %s]
+                """.formatted(params), Response.newBuilder());
+
+        assertThat(ok.getOk().getParams(), is(expected));
+        assertThat(closed.getClosed().getParams(), is(expected));
     }
 
     @Test

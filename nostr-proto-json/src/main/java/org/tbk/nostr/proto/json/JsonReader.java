@@ -18,9 +18,9 @@ import java.util.Map;
  *
  * <p>The reader checks the structure only: the JSON shape and value types must match the model,
  * and values are not converted (e.g. tag values must be strings, numbers must be JSON numbers).
- * The one exception is the optional {@code params} of {@code OK} and {@code CLOSED} messages: a
- * value that is not a string is converted with {@link String#valueOf(Object)} (e.g.
- * {@code {"a":1}} becomes {@code "{a=1}"}), so it is kept for compatibility, but not as JSON.
+ * The one exception is the optional {@code params} of {@code OK} and {@code CLOSED} messages,
+ * which NIP-01 defines as a string: for compatibility, other values are kept as their JSON text,
+ * whole numbers in plain form (e.g. {@code 1e3} becomes {@code "1000"}).
  * Constraints of NIP-01 beyond that, such as the length of ids and subscription ids, are not
  * checked, so messages can be read even if a relay or client would reject them. Use
  * {@link Nip01Validator} to check them.

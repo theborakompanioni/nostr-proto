@@ -482,11 +482,20 @@ final class Json {
     }
 
     /**
+     * Returns the JSON text of a read value, with whole numbers in plain form (e.g. {@code 1e3} and
+     * {@code 1000.0} as {@code 1000}), as expected e.g. for the back-off of {@code rate-limited}.
+     */
+    static String jsonTextOf(Object value) {
+        BigInteger integer = integerOrNull(value);
+        return integer != null ? integer.toString() : json.asString(value);
+    }
+
+    private static final BigDecimal MAX_UINT64 = new BigDecimal("18446744073709551615");
+
+    /**
      * Returns the value of a JSON number as integer, or {@code null} if it is not a number with an
      * integral value (or obviously out of range).
      */
-    private static final BigDecimal MAX_UINT64 = new BigDecimal("18446744073709551615");
-
     private static BigInteger integerOrNull(Object value) {
         return switch (value) {
             case Integer i -> BigInteger.valueOf(i);
