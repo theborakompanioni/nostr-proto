@@ -346,7 +346,7 @@ class Nip01ValidatorTest {
                 .build();
 
         assertThat(Nip01Validator.validate(response), contains(
-                new NostrViolation("Expected subscription id to be 1 to 64 characters", "subscription_id", "EVENT", "", null)));
+                new NostrViolation("Expected subscription id to be 1 to 64 characters", "subscription_id", "EVENT", "", ID_HEX)));
     }
 
     @Test

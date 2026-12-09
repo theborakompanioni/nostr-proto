@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read integral floats as numbers (e.g. `1.0` and `1e3`, but not `1.5` or `10.0000000000000001`)
 - Document JSON and Jackson usage in the README
 - Document the supported NIPs, pinned to a specific commit
-- `params` of `OK` and `CLOSED` messages
+- `params` of `OK` and `CLOSED` messages; values that are not strings are converted with `String.valueOf` (e.g. `{"a":1}` becomes `"{a=1}"`)
 - `hll` of `COUNT` responses (NIP-45)
 - `birthday` profile metadata field (NIP-24)
 

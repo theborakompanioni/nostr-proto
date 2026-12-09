@@ -120,10 +120,12 @@ final class Json {
     }
 
     /**
-     * Abbreviates input that is quoted in error messages, so that they stay short.
+     * Abbreviates input that is quoted in error messages, so that they stay short, and replaces
+     * control characters (e.g. newlines), so that they cannot break log lines.
      */
     static String abbreviate(String value) {
-        return value.length() > 32 ? value.substring(0, 32) + "..." : value;
+        String printable = value.replaceAll("\\p{Cntrl}", "?");
+        return printable.length() > 32 ? printable.substring(0, 32) + "..." : printable;
     }
 
     /**
@@ -297,16 +299,27 @@ final class Json {
 
         // tags are appended to the builder's tags, unlike when reading a partial event
         List<TagValue> tags = tagsFromList(tagListsFromValue(map.get(eventTagsField.getJsonName())));
-        List<TagValue> tagsFromProto = List.copyOf(event.getTagsList());
 
-        return eventFromMapPartial(map, event)
-                .clearTags()
-                .addAllTags(tagsFromProto)
+        return propertiesFromMap(map, event)
                 .addAllTags(tags)
                 .build();
     }
 
     static Event.Builder eventFromMapPartial(Map<String, Object> map, Event.Builder event) {
+        propertiesFromMap(map, event);
+
+        // tags replace the builder's tags, unless there are none
+        List<List<String>> tags = tagListsFromValue(map.get(eventTagsField.getJsonName()));
+        if (!tags.isEmpty()) {
+            event.clearTags().addAllTags(tagsFromList(tags));
+        }
+        return event;
+    }
+
+    /**
+     * Reads all properties of an event except {@code tags}.
+     */
+    private static Event.Builder propertiesFromMap(Map<String, Object> map, Event.Builder event) {
         List<FieldDescriptor> fields = Event.getDescriptor().getFields();
         for (FieldDescriptor field : fields) {
             String name = field.getJsonName();
@@ -320,18 +333,12 @@ final class Json {
                     case Event.CONTENT_FIELD_NUMBER -> event.setContent(stringFrom(value, propertyName(name)));
                     case Event.SIG_FIELD_NUMBER -> event.setSig(hexFrom(value, propertyName(name)));
                     default -> {
-                        // tags are handled below
+                        // tags are read by the callers
                     }
                 }
             }
         }
-
-        List<List<String>> tags = tagListsFromValue(map.get(eventTagsField.getJsonName()));
-        List<TagValue> tagsFromProto = List.copyOf(event.getTagsList());
-
-        return event
-                .clearTags()
-                .addAllTags(!tags.isEmpty() ? tagsFromList(tags) : tagsFromProto);
+        return event;
     }
 
     private static String propertyName(String name) {
@@ -446,20 +453,22 @@ final class Json {
      * Returns the value of a JSON number as integer, or {@code null} if it is not a number with an
      * integral value (or obviously out of range).
      */
+    private static final BigDecimal MAX_UINT64 = new BigDecimal("18446744073709551615");
+
     private static BigInteger integerOrNull(Object value) {
         return switch (value) {
             case Integer i -> BigInteger.valueOf(i);
             case Long l -> BigInteger.valueOf(l);
             case BigInteger i -> i;
             case BigDecimal d -> {
-                BigDecimal stripped = d.stripTrailingZeros();
-                // reject fractions and more than 20 integer digits (beyond uint64) before converting,
-                // so that values like 1e1000000000 are not expanded; computed as long, as the
-                // difference overflows int for exponents near Integer.MAX_VALUE
-                if (stripped.scale() > 0 || (long) stripped.precision() - stripped.scale() > 20) {
+                // compare first: cheap even for extreme exponents (e.g. 1e2147483647), and it
+                // rejects negative and too large values before any conversion could overflow
+                if (d.signum() < 0 || d.compareTo(MAX_UINT64) > 0) {
                     yield null;
                 }
-                yield stripped.toBigIntegerExact();
+                // the value is now small, so stripping zeros is safe; a remaining fraction is rejected
+                BigDecimal stripped = d.stripTrailingZeros();
+                yield stripped.scale() > 0 ? null : stripped.toBigIntegerExact();
             }
             case null, default -> null;
         };

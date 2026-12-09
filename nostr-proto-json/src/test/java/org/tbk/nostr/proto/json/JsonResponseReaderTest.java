@@ -602,6 +602,12 @@ class JsonResponseReaderTest {
 
         assertThat(numeric.getClosed().getParams(), is("2500"));
         assertThat(nullParams.getOk().getParams(), is(""));
+
+        // documented: converted with String.valueOf, not as JSON
+        Response objectParams = JsonReader.fromJson("""
+                ["OK", "b1a649ebe8b435ec71d3784793f3bbf4b93e64e17568a741aecd4c7ddeafce30", true, "", {"a":1}]
+                """, Response.newBuilder());
+        assertThat(objectParams.getOk().getParams(), is("{a=1}"));
     }
 
     @Test

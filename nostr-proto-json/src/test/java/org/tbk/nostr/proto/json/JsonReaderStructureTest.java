@@ -175,17 +175,40 @@ class JsonReaderStructureTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1e2147483647", "10e2147483646", "1e-2147483648", "1e2147483648"})
+    @ValueSource(strings = {"1e2147483647", "10e2147483646", "100e2147483647", "1000e2147483646",
+            "1e-2147483647", "-100e2147483647", "1e-2147483648", "1e2147483648"})
     void itShouldFailCleanlyOnExtremeExponents(String number) {
-        // the difference of precision and scale must not overflow
+        // neither the range check nor stripping trailing zeros (100e2147483647) may overflow
         for (String json : new String[]{
                 "[\"REQ\",\"sub\",{\"limit\":%s}]".formatted(number),
                 "[\"REQ\",\"sub\",{\"kinds\":[%s]}]".formatted(number)}) {
-            readRequestFailing(json);
+            InvalidMessageException e = readRequestFailing(json);
+            if (!e.getMessage().equals("Invalid JSON")) {
+                // a number the parser accepts is rejected by the reader, with context
+                assertThat(e.getSubscriptionId(), is(Optional.of("sub")));
+            }
         }
         readResponseFailing("[\"COUNT\",\"sub\",{\"count\":%s}]".formatted(number));
         assertThrows(InvalidMessageException.class,
                 () -> JsonReader.fromJson(event("\"00\"", "[]").replace("\"created_at\":1", "\"created_at\":" + number), Event.newBuilder()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0e2147483647", "0e-2147483647", "0.000", "-0e5"})
+    void itShouldReadZeroWithExtremeExponents(String number) {
+        Request request = JsonReader.fromJson("[\"REQ\",\"sub\",{\"limit\":%s,\"kinds\":[%s]}]".formatted(number, number),
+                Request.newBuilder());
+
+        assertThat(request.getReq().getFilters(0).getLimit(), is(0));
+        assertThat(request.getReq().getFilters(0).getKinds().getValues(0), is(0));
+    }
+
+    @Test
+    void itShouldReadMaxUnsigned64BitIntegerWrittenAsFloat() {
+        Event event = JsonReader.fromJson(event("\"00\"", "[]")
+                .replace("\"created_at\":1", "\"created_at\":1.8446744073709551615e19"), Event.newBuilder());
+
+        assertThat(event.getCreatedAt(), is(-1L));
     }
 
     @Test
@@ -522,6 +545,13 @@ class JsonReaderStructureTest {
     }
 
     @Test
+    void itShouldReplaceControlCharactersOfQuotedKeys() {
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"#a\\nb\\u0000c\":5}]");
+
+        assertThat(e.getMessage(), is("Expected property '#a?b?c' to be an array"));
+    }
+
+    @Test
     void itShouldAppendTagsWhenReadingCompleteEventIntoBuilder() {
         Event.Builder builder = Event.newBuilder().addTags(TagValue.newBuilder().setName("t").addValues("existing"));
 
@@ -530,6 +560,26 @@ class JsonReaderStructureTest {
         assertThat(event.getTagsList(), is(java.util.List.of(
                 TagValue.newBuilder().setName("t").addValues("existing").build(),
                 TagValue.newBuilder().setName("e").addValues("new").build())));
+    }
+
+    @Test
+    void itShouldReplaceTagsWhenReadingPartialEventIntoBuilder() {
+        Event.Builder builder = Event.newBuilder().addTags(TagValue.newBuilder().setName("t").addValues("existing"));
+
+        JsonReader.fromJsonPartial("{\"tags\":[[\"e\",\"new\"]]}", builder);
+
+        assertThat(builder.getTagsList(), is(java.util.List.of(TagValue.newBuilder().setName("e").addValues("new").build())));
+    }
+
+    @Test
+    void itShouldKeepTagsWhenReadingPartialEventWithoutTagsIntoBuilder() {
+        TagValue existing = TagValue.newBuilder().setName("t").addValues("existing").build();
+        Event.Builder builder = Event.newBuilder().addTags(existing);
+
+        JsonReader.fromJsonPartial("{\"content\":\"GM\",\"tags\":[]}", builder);
+
+        assertThat(builder.getTagsList(), is(java.util.List.of(existing)));
+        assertThat(builder.getContent(), is("GM"));
     }
 
     @Test

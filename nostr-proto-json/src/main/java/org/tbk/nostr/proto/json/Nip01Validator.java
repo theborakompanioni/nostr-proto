@@ -158,9 +158,9 @@ public final class Nip01Validator {
         return switch (request.getKindCase()) {
             case EVENT -> validateEvent(request.getEvent().getEvent(), "event.", "EVENT", null);
             case AUTH -> validateEvent(request.getAuth().getEvent(), "event.", "AUTH", null);
-            case REQ -> validateSubscription("REQ", request.getReq().getId(), request.getReq().getFiltersList());
-            case COUNT -> validateSubscription("COUNT", request.getCount().getId(), request.getCount().getFiltersList());
-            case CLOSE -> validateSubscription("CLOSE", request.getClose().getId(), List.of());
+            case REQ -> validateSubscription("REQ", request.getReq().getId(), null, request.getReq().getFiltersList());
+            case COUNT -> validateSubscription("COUNT", request.getCount().getId(), null, request.getCount().getFiltersList());
+            case CLOSE -> validateSubscription("CLOSE", request.getClose().getId(), null, List.of());
             case UNKNOWN -> List.of();
             case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null, null));
         };
@@ -170,16 +170,17 @@ public final class Nip01Validator {
         return switch (response.getKindCase()) {
             case EVENT -> {
                 String subscriptionId = response.getEvent().getSubscriptionId();
-                List<NostrViolation> violations = new ArrayList<>(validateSubscription("EVENT", subscriptionId, List.of()));
+                String eventId = hexOrNull(response.getEvent().getEvent().getId());
+                List<NostrViolation> violations = new ArrayList<>(validateSubscription("EVENT", subscriptionId, eventId, List.of()));
                 violations.addAll(validateEvent(response.getEvent().getEvent(), "event.", "EVENT", subscriptionId));
                 yield List.copyOf(violations);
             }
             case OK -> response.getOk().getEventId().size() == ID_LENGTH
                     ? List.of()
                     : List.of(new NostrViolation("Expected event id to be 32 bytes", "event_id", "OK", null, hexOrNull(response.getOk().getEventId())));
-            case EOSE -> validateSubscription("EOSE", response.getEose().getSubscriptionId(), List.of());
-            case CLOSED -> validateSubscription("CLOSED", response.getClosed().getSubscriptionId(), List.of());
-            case COUNT -> validateSubscription("COUNT", response.getCount().getSubscriptionId(), List.of());
+            case EOSE -> validateSubscription("EOSE", response.getEose().getSubscriptionId(), null, List.of());
+            case CLOSED -> validateSubscription("CLOSED", response.getClosed().getSubscriptionId(), null, List.of());
+            case COUNT -> validateSubscription("COUNT", response.getCount().getSubscriptionId(), null, List.of());
             case NOTICE, AUTH, UNKNOWN -> List.of();
             case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null, null));
         };
@@ -210,11 +211,12 @@ public final class Nip01Validator {
         return List.copyOf(violations);
     }
 
-    private static List<NostrViolation> validateSubscription(String type, String subscriptionId, List<Filter> filters) {
+    private static List<NostrViolation> validateSubscription(String type, String subscriptionId, String eventId,
+                                                             List<Filter> filters) {
         List<NostrViolation> violations = new ArrayList<>();
         if (subscriptionId.isEmpty() || subscriptionId.length() > MAX_SUBSCRIPTION_ID_LENGTH) {
             violations.add(new NostrViolation("Expected subscription id to be 1 to 64 characters", "subscription_id", type,
-                    subscriptionId, null));
+                    subscriptionId, eventId));
         }
         for (int i = 0; i < filters.size(); i++) {
             Filter filter = filters.get(i);

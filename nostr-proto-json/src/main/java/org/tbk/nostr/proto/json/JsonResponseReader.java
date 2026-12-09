@@ -103,7 +103,8 @@ final class JsonResponseReader {
 
     /**
      * Returns the optional {@code params} of an {@code OK} or {@code CLOSED} message, or an empty
-     * string if absent. NIP-01 defines it as a stringified value; other values are converted.
+     * string if absent. It is meant to be a string; other values are converted with
+     * {@link String#valueOf(Object)}, the only conversion of the reader (see {@link JsonReader}).
      */
     private static String paramsFrom(List<Object> message, int index) {
         if (message.size() <= index || message.get(index) == null) {
