@@ -249,6 +249,17 @@ Run full test suite:
 CI=true ./gradlew test integrationTest e2eTest --rerun-tasks --no-parallel
 ```
 
+### Benchmark
+[JMH](https://github.com/openjdk/jmh) benchmarks for reading and writing messages live in `src/jmh`
+of `nostr-proto-json` and `jackson-datatype-nostr`. They are not run by `build`; results depend on
+the machine, so compare runs on the same machine (e.g. before and after a change).
+```shell script
+./gradlew jmh
+# or a single module
+./gradlew :nostr-proto-json:jmh
+```
+Results are written to `<module>/build/results/jmh/results.txt`.
+
 ## Contributing
 All contributions and ideas are always welcome. For any question, bug or feature request,
 please create an [issue](https://github.com/theborakompanioni/nostr-proto/issues).

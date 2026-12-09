@@ -65,6 +65,11 @@ test-all:
 test-coverage:
     @./gradlew jacocoTestReport jacocoTestCoverageVerification
 
+# run JMH benchmarks (takes several minutes)
+[group("development")]
+benchmark:
+    @./gradlew jmh
+
 # build javadocs
 [group("development")]
 javadoc:

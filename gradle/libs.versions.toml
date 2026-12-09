@@ -4,6 +4,7 @@ errorprone = "2.50.0"
 findsecbugs = "1.14.0"
 grpc = "1.85.1"
 jackson = "3.3.0"
+jmh = "1.37"
 nostr = "0.6.0"
 protobuf = "4.36.2"
 protobufGradle = "0.10.1"
@@ -24,6 +25,7 @@ protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
 spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "springBoot" }
 
 [plugins]
+jmh = { id = "me.champeau.jmh", version = "0.7.4" }
 jreleaser = { id = "org.jreleaser", version = "1.27.0" }
 nebula-facet = { id = "com.netflix.nebula.facet", version = "13.1.2" }
 nebula-lint = { id = "nebula.lint", version = "21.4.2" }

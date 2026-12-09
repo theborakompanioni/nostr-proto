@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    alias(libs.plugins.jmh)
 }
 
 description = 'Support for datatypes of nostr-proto library'
@@ -19,4 +20,11 @@ dependencies {
         exclude group: 'io.github.theborakompanioni', module: 'nostr-proto'
         exclude group: 'io.github.theborakompanioni', module: 'nostr-proto-json'
     }
+}
+
+// Benchmarks in src/jmh, run with `./gradlew :jackson-datatype-nostr:jmh`; not part of `build` or the published jar
+jmh {
+    jmhVersion = libs.versions.jmh.get()
+    // benchmarks do not need test code; its dependencies would conflict with those of JMH
+    includeTests = false
 }
