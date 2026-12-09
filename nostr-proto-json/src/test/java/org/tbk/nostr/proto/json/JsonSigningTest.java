@@ -104,6 +104,29 @@ class JsonSigningTest {
         assertThat(sha256Hex(json), is("8e1f82569c86f9c692b3357da40982e1398d3a456e9a2595ba549832d2679cd8"));
     }
 
+    /**
+     * Lone surrogates cannot be encoded in UTF-8. The expected serialization and id were computed with
+     * {@code JSON.stringify} in Node.js, which writes them as lowercase hex escapes (e.g. backslash-{@code ud800})
+     * and keeps valid surrogate pairs verbatim.
+     */
+    @Test
+    void itShouldSerializeLoneSurrogatesForSigningLikeOtherImplementations() {
+        Event event = Event.newBuilder()
+                .setPubkey(ByteString.fromHex("493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef"))
+                .setCreatedAt(1714851835)
+                .setKind(1)
+                .addTags(TagValue.newBuilder().setName("t").addValues("x" + (char) 0xdfff).build())
+                .setContent("a" + (char) 0xd800 + "b" + (char) 0xdc00 + "c😀" + (char) 0xdbff)
+                .build();
+
+        String json = JsonWriter.toJsonForSigning(event);
+
+        assertThat(json, is("[0,\"493557ea5445d54298010d895d964e286c5d8fd704ac03823c6ddb0317643cef\",1714851835,1,"
+                + "[[\"t\",\"x\\udfff\"]],"
+                + "\"a\\ud800b\\udc00c😀\\udbff\"]"));
+        assertThat(sha256Hex(json), is("b8066f6ced1714fe598b55bad264193d27476fc9450a9c64cd9355157f657c52"));
+    }
+
     private static Event newEvent(String content) {
         return MoreEvents.finalize(testSigner, Event.newBuilder()
                 .setCreatedAt(1)

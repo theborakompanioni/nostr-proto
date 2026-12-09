@@ -120,8 +120,8 @@ final class JsonRequestWriter {
     /**
      * Appends a JSON string as required by NIP-01 for event serialization: {@code "}, {@code \},
      * {@code \n}, {@code \r}, {@code \t}, {@code \b} and {@code \f} use their short escapes, other
-     * control characters use lowercase hex escapes (e.g. backslash-{@code u001f}), and all other
-     * characters are verbatim.
+     * control characters and lone surrogates use lowercase hex escapes (e.g. backslash-{@code u001f}),
+     * like {@code JSON.stringify}, and all other characters are verbatim.
      */
     private static void appendJsonString(StringBuilder sb, String value) {
         sb.append('"');
@@ -138,6 +138,13 @@ final class JsonRequestWriter {
                 default -> {
                     if (c < 0x20) {
                         sb.append("\\u00").append(Character.forDigit(c >> 4, 16)).append(Character.forDigit(c & 0xF, 16));
+                    } else if (Character.isHighSurrogate(c) && i + 1 < value.length()
+                            && Character.isLowSurrogate(value.charAt(i + 1))) {
+                        // a valid surrogate pair is a single character, appended verbatim
+                        sb.append(c).append(value.charAt(++i));
+                    } else if (Character.isSurrogate(c)) {
+                        // a lone surrogate cannot be encoded in UTF-8, escape it like JSON.stringify
+                        sb.append("\\u").append(HexFormat.of().toHexDigits(c));
                     } else {
                         sb.append(c);
                     }
