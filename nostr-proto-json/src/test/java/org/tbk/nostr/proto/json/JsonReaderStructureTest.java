@@ -605,4 +605,24 @@ class JsonReaderStructureTest {
 
         assertThat(request.getUnknown().getJson(), is("[\"NEG-OPEN\",\"]\\\"]\"]"));
     }
+
+    @Test
+    void itShouldAbbreviateLongQuotedKeys() {
+        // just below the maximum length of keys of the parser (50000 characters)
+        String key = "#" + "a".repeat(49_000);
+
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":5}]".formatted(key));
+
+        assertThat(e.getMessage(), is("Expected property '%s...' to be an array".formatted(key.substring(0, 32))));
+    }
+
+    @Test
+    void itShouldNotSplitSurrogatePairsWhenAbbreviatingQuotedKeys() {
+        // the emoji (a surrogate pair) spans the 32nd and 33rd character, so it is cut as a whole
+        String key = "#" + "a".repeat(30) + "😀" + "b";
+
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":5}]".formatted(key));
+
+        assertThat(e.getMessage(), is("Expected property '#%s...' to be an array".formatted("a".repeat(30))));
+    }
 }

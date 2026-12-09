@@ -17,6 +17,7 @@ import tools.jackson.jr.ob.comp.ArrayComposer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.*;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -149,15 +150,24 @@ final class Json {
         return sb != null ? sb.toString() : json;
     }
 
+    private static final int MAX_QUOTE_LENGTH = 32;
+    private static final Pattern UNPRINTABLE = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
+
     /**
      * Abbreviates input that is quoted in error messages, so that they stay short, and replaces
      * characters that could break or disguise log lines: control characters (e.g. newlines and
      * U+0085), format characters (e.g. the right-to-left override U+202E) and line and paragraph
      * separators (U+2028, U+2029).
+     *
+     * <p>The input is cut before it is scanned, so that long input stays cheap, and never within
+     * a surrogate pair, which would leave a lone surrogate in the message.
      */
     static String abbreviate(String value) {
-        String printable = value.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", "?");
-        return printable.length() > 32 ? printable.substring(0, 32) + "..." : printable;
+        if (value.length() <= MAX_QUOTE_LENGTH) {
+            return UNPRINTABLE.matcher(value).replaceAll("?");
+        }
+        int end = Character.isHighSurrogate(value.charAt(MAX_QUOTE_LENGTH - 1)) ? MAX_QUOTE_LENGTH - 1 : MAX_QUOTE_LENGTH;
+        return UNPRINTABLE.matcher(value.substring(0, end)).replaceAll("?") + "...";
     }
 
     /**
@@ -546,24 +556,15 @@ final class Json {
                         .build());
 
         // NIP-01 only indexes single-letter tags, but other tag filters are kept as well: silently
-        // dropping a condition would make the filter match more events than requested.
-        List<TagFilter> tagFilters = map.entrySet().stream()
-                .filter(entry -> entry.getKey().length() > 1 && entry.getKey().startsWith("#"))
-                .filter(entry -> entry.getValue() != null)
-                .map(entry -> {
-                    String key = abbreviate(entry.getKey());
-                    List<Object> values = asJsonArray(entry.getValue(), key);
-                    List<String> tagValues = new ArrayList<>(values.size());
-                    for (int i = 0; i < values.size(); i++) {
-                        tagValues.add(stringFrom(values.get(i), "'%s[%d]'".formatted(key, i)));
-                    }
-
-                    return TagFilter.newBuilder()
-                            .setName(entry.getKey().substring(1))
-                            .addAllValues(tagValues.stream().distinct().toList())
-                            .build();
-                }).distinct()
-                .toList();
+        // dropping a condition would make the filter match more events than requested. Keys are
+        // unique (duplicates are rejected when parsing), so each tag filter has its own name.
+        List<TagFilter> tagFilters = new ArrayList<>();
+        for (Map.Entry<String, Object> entry : map.entrySet()) {
+            String key = entry.getKey();
+            if (key.length() > 1 && key.startsWith("#") && entry.getValue() != null) {
+                tagFilters.add(tagFilterFrom(key, entry.getValue()));
+            }
+        }
 
         // unsigned (uint64/uint32), like created_at and kind of events
         Optional<Long> since = Optional.ofNullable(map.get(filterSinceField.getJsonName()))
@@ -638,6 +639,28 @@ final class Json {
         }
 
         return Collections.unmodifiableMap(builder);
+    }
+
+    /**
+     * Reads a tag filter, e.g. {@code "#e": ["<id>"]}; duplicate values are dropped. The key is
+     * untrusted input of any length, so it is only abbreviated (see {@link #abbreviate(String)})
+     * when it is quoted in an error message.
+     */
+    private static TagFilter tagFilterFrom(String key, Object value) {
+        if (!(value instanceof List<?> values)) {
+            throw new InvalidMessageException("Expected property '%s' to be an array".formatted(abbreviate(key)));
+        }
+        Set<String> tagValues = new LinkedHashSet<>(values.size());
+        for (int i = 0; i < values.size(); i++) {
+            if (!(values.get(i) instanceof String tagValue)) {
+                throw new InvalidMessageException("Expected '%s[%d]' to be a string".formatted(abbreviate(key), i));
+            }
+            tagValues.add(tagValue);
+        }
+        return TagFilter.newBuilder()
+                .setName(key.substring(1))
+                .addAllValues(tagValues)
+                .build();
     }
 
     private static IdList idListFrom(List<Object> list, String name) {
