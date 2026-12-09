@@ -151,10 +151,12 @@ final class Json {
 
     /**
      * Abbreviates input that is quoted in error messages, so that they stay short, and replaces
-     * control characters (e.g. newlines), so that they cannot break log lines.
+     * characters that could break or disguise log lines: control characters (e.g. newlines and
+     * U+0085), format characters (e.g. the right-to-left override U+202E) and line and paragraph
+     * separators (U+2028, U+2029).
      */
     static String abbreviate(String value) {
-        String printable = value.replaceAll("\\p{Cntrl}", "?");
+        String printable = value.replaceAll("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]", "?");
         return printable.length() > 32 ? printable.substring(0, 32) + "..." : printable;
     }
 

@@ -551,6 +551,22 @@ class JsonReaderStructureTest {
         assertThat(e.getMessage(), is("Expected property '#a?b?c' to be an array"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"\\u0085", "\\u2028", "\\u2029", "\\u202e", "\\u200b"})
+    void itShouldReplaceUnicodeLineBreaksAndFormatCharactersOfQuotedKeys(String escaped) {
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"#a%sb\":5}]".formatted(escaped));
+
+        assertThat(e.getMessage(), is("Expected property '#a?b' to be an array"));
+    }
+
+    @Test
+    void itShouldKeepTheOriginalKeyOfTagFilters() {
+        // only the quote in error messages is replaced
+        Request request = JsonReader.fromJson("[\"REQ\",\"sub\",{\"#a\\u2028b\":[\"x\"]}]", Request.newBuilder());
+
+        assertThat(request.getReq().getFilters(0).getTags(0).getName(), is("a\u2028b"));
+    }
+
     @Test
     void itShouldAppendTagsWhenReadingCompleteEventIntoBuilder() {
         Event.Builder builder = Event.newBuilder().addTags(TagValue.newBuilder().setName("t").addValues("existing"));

@@ -129,8 +129,8 @@ Response notice = JsonReader.fromJson("""
 #### Messages of other NIPs
 
 Message types this library does not model (e.g. `NEG-OPEN` and `NEG-MSG` from NIP-77) are read
-as `UnknownMessage`, which keeps the type and the complete JSON as sent, so that consumers can
-support other NIPs themselves:
+as `UnknownMessage`, which keeps the type and the complete JSON (without surrounding whitespace),
+so that consumers can support other NIPs themselves:
 
 ```java
 Response response = JsonReader.fromJson(json, Response.newBuilder());
@@ -141,7 +141,8 @@ switch (response.getKindCase()) {
 }
 ```
 
-`JsonWriter` writes an `UnknownMessage` as its JSON, unchanged. The JSON is untrusted input of
+`JsonWriter` writes an `UnknownMessage` as its JSON (lone surrogates escaped), or as `["<type>"]`
+without JSON. The JSON is untrusted input of
 any size. The writer does not check it: messages read by `JsonReader` hold valid JSON, but an
 `UnknownMessage` built by hand must too, so build its JSON with a JSON library instead of
 concatenating strings (e.g. user input in `["NEG-MSG","sub","..."]` could inject elements).
@@ -224,7 +225,8 @@ String json = mapper.writeValueAsString(request);
 Request parsed = mapper.readValue(json, Request.class);
 ```
 
-The deserializers delegate to `JsonReader`, so they accept and reject the same input: the JSON
+The deserializers delegate to `JsonReader`, so they accept and reject the same input (except JSON
+`null`, which Jackson reads as `null`): the JSON
 is copied token by token, keeping numbers as written (e.g. `10.0000000000000001` is rejected as
 a `limit`) and duplicate keys (rejected). Whitespace and string escapes are not kept, so an
 `UnknownMessage` read through Jackson holds the same JSON value, but not necessarily the same text.
