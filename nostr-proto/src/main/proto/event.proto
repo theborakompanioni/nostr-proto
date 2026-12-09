@@ -223,8 +223,8 @@ message ProfileMetadata {
   /**
    * An <a href="https://datatracker.ietf.org/doc/html/rfc5322#section-3.4.1">internet identifier</a>
    * (an email-like address) as the value. Although there is a link to a very liberal "internet identifier"
-   * specification above, NIP-05 assumes the <local-part> part will be restricted to the characters
-   * <code>a-z0-9-_.</code>, case-insensitive.
+   * specification above, the <local-part> part MUST only use the characters <code>a-z0-9-_.</code>
+   * (not validated here).
    */
   string nip05 = 8 [json_name = "nip05"];
 
