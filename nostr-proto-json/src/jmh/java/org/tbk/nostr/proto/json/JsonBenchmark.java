@@ -11,7 +11,9 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 import org.tbk.nostr.proto.Event;
 import org.tbk.nostr.proto.Request;
+import org.tbk.nostr.proto.Response;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -44,8 +46,17 @@ public class JsonBenchmark {
             ["REQ","feed",{"authors":["%1$s","%1$s","%1$s"],"kinds":[1,6,7],"since":1700000000,"limit":50}]\
             """.formatted(HEX_32);
 
+    /** A subscription to the replies and reactions of a thread, with tag filters. */
+    static final String REQ_REQUEST_WITH_TAGS = """
+            ["REQ","thread",{"kinds":[1,7],"#e":["%1$s"],"#p":["%1$s"]},{"ids":["%1$s"]}]\
+            """.formatted(HEX_32);
+
+    /** An event sent by a relay to a subscription. */
+    static final String EVENT_RESPONSE = "[\"EVENT\",\"feed\"," + EVENT + "]";
+
     private final Request eventRequest = JsonReader.fromJson(EVENT_REQUEST, Request.newBuilder());
     private final Request reqRequest = JsonReader.fromJson(REQ_REQUEST, Request.newBuilder());
+    private final Response eventResponse = JsonReader.fromJson(EVENT_RESPONSE, Response.newBuilder());
 
     @Benchmark
     public Request readEventRequest() {
@@ -55,6 +66,16 @@ public class JsonBenchmark {
     @Benchmark
     public Request readReqRequest() {
         return JsonReader.fromJson(REQ_REQUEST, Request.newBuilder());
+    }
+
+    @Benchmark
+    public Request readReqRequestWithTags() {
+        return JsonReader.fromJson(REQ_REQUEST_WITH_TAGS, Request.newBuilder());
+    }
+
+    @Benchmark
+    public Response readEventResponse() {
+        return JsonReader.fromJson(EVENT_RESPONSE, Response.newBuilder());
     }
 
     @Benchmark
@@ -70,5 +91,15 @@ public class JsonBenchmark {
     @Benchmark
     public String writeReqRequest() {
         return JsonWriter.toJson(reqRequest);
+    }
+
+    @Benchmark
+    public List<NostrViolation> validateEventRequest() {
+        return Nip01Validator.validate(eventRequest);
+    }
+
+    @Benchmark
+    public List<NostrViolation> validateEventResponse() {
+        return Nip01Validator.validate(eventResponse);
     }
 }
