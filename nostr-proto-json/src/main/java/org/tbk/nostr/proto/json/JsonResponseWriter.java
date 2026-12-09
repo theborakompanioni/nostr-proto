@@ -1,6 +1,5 @@
 package org.tbk.nostr.proto.json;
 
-import com.google.protobuf.Descriptors;
 import org.tbk.nostr.proto.*;
 import tools.jackson.jr.ob.JSONComposer;
 import tools.jackson.jr.ob.comp.ArrayComposer;
@@ -59,41 +58,36 @@ final class JsonResponseWriter {
     }
 
     private static String toJson(EoseResponse val) {
-        return Json.toJsonArray(json, "EOSE", val.getSubscriptionId());
+        return Json.toJsonArray("EOSE", val.getSubscriptionId());
     }
 
     private static String toJson(ClosedResponse val) {
         String subscriptionId = val.getSubscriptionId();
         return val.getParams().isEmpty()
-                ? Json.toJsonArray(json, "CLOSED", subscriptionId, val.getMessage())
-                : Json.toJsonArray(json, "CLOSED", subscriptionId, val.getMessage(), val.getParams());
+                ? Json.toJsonArray("CLOSED", subscriptionId, val.getMessage())
+                : Json.toJsonArray("CLOSED", subscriptionId, val.getMessage(), val.getParams());
     }
 
     private static String toJson(NoticeResponse val) {
-        return Json.toJsonArray(json, "NOTICE", val.getMessage());
+        return Json.toJsonArray("NOTICE", val.getMessage());
     }
 
     private static String toJson(CountResponse val) {
-        Descriptors.Descriptor descriptor = CountResult.getDescriptor();
-        Descriptors.FieldDescriptor countField = descriptor.findFieldByNumber(CountResult.COUNT_FIELD_NUMBER);
-        Descriptors.FieldDescriptor approximateField = descriptor.findFieldByNumber(CountResult.APPROXIMATE_FIELD_NUMBER);
-        Descriptors.FieldDescriptor hllField = descriptor.findFieldByNumber(CountResult.HLL_FIELD_NUMBER);
-
         ObjectComposer<ArrayComposer<JSONComposer<String>>> result = json
                 .composeString()
                 .startArray()
                 .add("COUNT")
                 .add(val.getSubscriptionId())
                 .startObject()
-                .putObject(countField.getJsonName(), Json.unsignedNumber(val.getResult().getCount()))
-                .put(approximateField.getJsonName(), val.getResult().getApproximate());
+                .putObject(Json.countResultCountName, Json.unsignedNumber(val.getResult().getCount()))
+                .put(Json.countResultApproximateName, val.getResult().getApproximate());
         if (!val.getResult().getHll().isEmpty()) {
-            result.put(hllField.getJsonName(), HexFormat.of().formatHex(val.getResult().getHll().toByteArray()));
+            result.put(Json.countResultHllName, HexFormat.of().formatHex(val.getResult().getHll().toByteArray()));
         }
         return result.end().end().finish();
     }
 
     private static String toJson(AuthResponse val) {
-        return Json.toJsonArray(json, "AUTH", val.getChallenge());
+        return Json.toJsonArray("AUTH", val.getChallenge());
     }
 }

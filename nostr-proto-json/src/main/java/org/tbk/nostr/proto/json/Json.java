@@ -3,6 +3,7 @@ package org.tbk.nostr.proto.json;
 import com.google.protobuf.ByteString;
 import com.google.protobuf.Descriptors;
 import com.google.protobuf.Descriptors.FieldDescriptor;
+import org.tbk.nostr.proto.CountResult;
 import org.tbk.nostr.proto.Event;
 import org.tbk.nostr.proto.Filter;
 import org.tbk.nostr.proto.IdList;
@@ -40,9 +41,6 @@ final class Json {
             .with(JSON.Feature.USE_DEFERRED_MAPS)
             .without(JSON.Feature.FORCE_REFLECTION_ACCESS)
             .without(JSON.Feature.PRETTY_PRINT_OUTPUT);
-
-    static final JSON jsonPretty = json
-            .with(JSON.Feature.PRETTY_PRINT_OUTPUT);
 
     /**
      * Parses a JSON value; {@code null} input, malformed JSON and trailing content after an array
@@ -329,6 +327,11 @@ final class Json {
     private static final FieldDescriptor filterUntilField = filterDescriptor.findFieldByNumber(Filter.UNTIL_FIELD_NUMBER);
     private static final FieldDescriptor filterLimitField = filterDescriptor.findFieldByNumber(Filter.LIMIT_FIELD_NUMBER);
     private static final FieldDescriptor filterSearchField = filterDescriptor.findFieldByNumber(Filter.SEARCH_FIELD_NUMBER);
+
+    private static final Descriptors.Descriptor countResultDescriptor = CountResult.getDescriptor();
+    static final String countResultCountName = countResultDescriptor.findFieldByNumber(CountResult.COUNT_FIELD_NUMBER).getJsonName();
+    static final String countResultApproximateName = countResultDescriptor.findFieldByNumber(CountResult.APPROXIMATE_FIELD_NUMBER).getJsonName();
+    static final String countResultHllName = countResultDescriptor.findFieldByNumber(CountResult.HLL_FIELD_NUMBER).getJsonName();
 
     static Event eventFromMap(Map<String, Object> map, Event.Builder event) {
         List<FieldDescriptor> fields = Event.getDescriptor().getFields();
@@ -677,10 +680,10 @@ final class Json {
      * if no JSON is set. The JSON is not checked, so anything can be sent, e.g. to test relays.
      */
     static String toJson(UnknownMessage val) {
-        return val.getJson().isEmpty() ? toJsonArray(json, val.getType()) : val.getJson();
+        return val.getJson().isEmpty() ? toJsonArray(val.getType()) : val.getJson();
     }
 
-    static String toJsonArray(JSON json, String... values) {
+    static String toJsonArray(String... values) {
         ArrayComposer<JSONComposer<String>> arrayComposer = json
                 .composeString()
                 .startArray();

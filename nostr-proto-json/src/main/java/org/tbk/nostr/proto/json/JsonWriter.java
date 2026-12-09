@@ -6,8 +6,6 @@ import org.tbk.nostr.proto.ProfileMetadata;
 import org.tbk.nostr.proto.Request;
 import org.tbk.nostr.proto.Response;
 
-import static org.tbk.nostr.proto.json.Json.json;
-
 /**
  * Writes NIP-01 messages as JSON.
  *
@@ -89,10 +87,7 @@ public final class JsonWriter {
      * @return the JSON event
      */
     public static String toJson(Event val) {
-        return Json.escapeLoneSurrogates(json
-                .composeString()
-                .addPOJO(Json.eventAsMap(val))
-                .finish());
+        return Json.escapeLoneSurrogates(JsonRequestWriter.toJson(val));
     }
 
     /**

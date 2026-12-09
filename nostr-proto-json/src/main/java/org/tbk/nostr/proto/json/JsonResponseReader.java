@@ -116,28 +116,23 @@ final class JsonResponseReader {
     }
 
     private static CountResult countFromMap(Map<String, Object> map, CountResult.Builder builder) {
-        Descriptors.Descriptor descriptor = builder.getDescriptorForType();
-        Descriptors.FieldDescriptor countField = descriptor.findFieldByNumber(CountResult.COUNT_FIELD_NUMBER);
-        Descriptors.FieldDescriptor approximateField = descriptor.findFieldByNumber(CountResult.APPROXIMATE_FIELD_NUMBER);
-        Descriptors.FieldDescriptor hllField = descriptor.findFieldByNumber(CountResult.HLL_FIELD_NUMBER);
-
-        Object count = map.get(countField.getJsonName());
+        Object count = map.get(Json.countResultCountName);
         if (count == null) {
-            throw new InvalidMessageException("Missing property '%s'".formatted(countField.getJsonName()));
+            throw new InvalidMessageException("Missing property '%s'".formatted(Json.countResultCountName));
         }
-        builder.setCount(Json.parseUnsignedLong(count, countField.getJsonName()));
+        builder.setCount(Json.parseUnsignedLong(count, Json.countResultCountName));
 
-        Object approximate = map.get(approximateField.getJsonName());
+        Object approximate = map.get(Json.countResultApproximateName);
         if (approximate != null) {
             if (!(approximate instanceof Boolean value)) {
-                throw new InvalidMessageException("Expected property '%s' to be a boolean".formatted(approximateField.getJsonName()));
+                throw new InvalidMessageException("Expected property '%s' to be a boolean".formatted(Json.countResultApproximateName));
             }
             builder.setApproximate(value);
         }
 
-        Object hll = map.get(hllField.getJsonName());
+        Object hll = map.get(Json.countResultHllName);
         if (hll != null) {
-            builder.setHll(Json.hexFrom(hll, "property '%s'".formatted(hllField.getJsonName())));
+            builder.setHll(Json.hexFrom(hll, "property '%s'".formatted(Json.countResultHllName)));
         }
 
         return builder.build();
