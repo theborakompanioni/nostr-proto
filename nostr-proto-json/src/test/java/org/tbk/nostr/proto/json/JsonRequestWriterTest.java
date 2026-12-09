@@ -728,4 +728,14 @@ class JsonRequestWriterTest {
 
         assertThat(JsonWriter.toJson(JsonReader.fromJson(json, ProfileMetadata.newBuilder())), is(json));
     }
+
+    @Test
+    void itShouldWriteBirthdayPartsAsUnsignedNumbers() {
+        // uint32 like the other unsigned numbers, e.g. kinds and limit
+        String json = JsonWriter.toJson(ProfileMetadata.newBuilder()
+                .setBirthday(Birthday.newBuilder().setYear(-1).setMonth(Integer.MIN_VALUE))
+                .build());
+
+        assertThat(json, is("{\"birthday\":{\"year\":4294967295,\"month\":2147483648}}"));
+    }
 }

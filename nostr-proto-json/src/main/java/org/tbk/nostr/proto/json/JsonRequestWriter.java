@@ -43,7 +43,9 @@ final class JsonRequestWriter {
             if (entry.getValue() instanceof Birthday birthday) {
                 ObjectComposer<ObjectComposer<JSONComposer<String>>> birthdayObject =
                         builder.startObjectProperty(entry.getKey().getJsonName());
-                birthday.getAllFields().forEach((field, value) -> birthdayObject.putObject(field.getJsonName(), value));
+                // the parts are uint32, written unsigned like the other unsigned numbers
+                birthday.getAllFields().forEach((field, value) ->
+                        birthdayObject.put(field.getJsonName(), Integer.toUnsignedLong((Integer) value)));
                 birthdayObject.end();
             } else {
                 builder.putObject(entry.getKey().getJsonName(), entry.getValue());
