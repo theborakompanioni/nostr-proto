@@ -166,7 +166,7 @@ messages, e.g. to test relays:
   not checked.
 
 Both throw an `InvalidMessageException` (an `IllegalArgumentException`) with a short message that
-contains no input beyond a short excerpt. Where it could be read, the exception carries:
+contains no input. Where it could be read, the exception carries:
 
 - `getType()`: the message type as sent, e.g. `REQ`
 - `getSubscriptionId()`: the subscription id, if the message type has one (as sent, of any length)

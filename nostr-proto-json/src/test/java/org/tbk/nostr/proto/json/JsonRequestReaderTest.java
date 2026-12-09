@@ -529,7 +529,9 @@ class JsonRequestReaderTest {
                         ["REQ", "subscription_id", { "%s": %s }]
                         """.formatted(property, value), Request.newBuilder()));
 
-                assertThat(exception.getMessage(), is("Expected property '%s' to be an array".formatted(property)));
+                assertThat(exception.getMessage(), is(property.startsWith("#")
+                        ? "Expected tag filter values to be an array"
+                        : "Expected property '%s' to be an array".formatted(property)));
             }
         }
     }

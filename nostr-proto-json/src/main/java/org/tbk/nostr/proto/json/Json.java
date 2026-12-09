@@ -18,7 +18,6 @@ import tools.jackson.jr.ob.comp.ArrayComposer;
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.*;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -146,26 +145,6 @@ final class Json {
             }
         }
         return sb != null ? sb.toString() : json;
-    }
-
-    private static final int MAX_QUOTE_LENGTH = 32;
-    private static final Pattern UNPRINTABLE = Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Zl}\\p{Zp}]");
-
-    /**
-     * Abbreviates input that is quoted in error messages, so that they stay short, and replaces
-     * characters that could break or disguise log lines: control characters (e.g. newlines and
-     * U+0085), format characters (e.g. the right-to-left override U+202E) and line and paragraph
-     * separators (U+2028, U+2029).
-     *
-     * <p>The input is cut before it is scanned, so that long input stays cheap, and never within
-     * a surrogate pair, which would leave a lone surrogate in the message.
-     */
-    static String abbreviate(String value) {
-        if (value.length() <= MAX_QUOTE_LENGTH) {
-            return UNPRINTABLE.matcher(value).replaceAll("?");
-        }
-        int end = Character.isHighSurrogate(value.charAt(MAX_QUOTE_LENGTH - 1)) ? MAX_QUOTE_LENGTH - 1 : MAX_QUOTE_LENGTH;
-        return UNPRINTABLE.matcher(value.substring(0, end)).replaceAll("?") + "...";
     }
 
     /**
@@ -640,18 +619,17 @@ final class Json {
     }
 
     /**
-     * Reads a tag filter, e.g. {@code "#e": ["<id>"]}; duplicate values are dropped. The key is
-     * untrusted input of any length, so it is only abbreviated (see {@link #abbreviate(String)})
-     * when it is quoted in an error message.
+     * Reads a tag filter, e.g. {@code "#e": ["<id>"]}; duplicate values are dropped. Error messages
+     * do not quote the key, which is untrusted input of any length and content.
      */
     private static TagFilter tagFilterFrom(String key, Object value) {
         if (!(value instanceof List<?> values)) {
-            throw new InvalidMessageException("Expected property '%s' to be an array".formatted(abbreviate(key)));
+            throw new InvalidMessageException("Expected tag filter values to be an array");
         }
         Set<String> tagValues = new LinkedHashSet<>(values.size());
-        for (int i = 0; i < values.size(); i++) {
-            if (!(values.get(i) instanceof String tagValue)) {
-                throw new InvalidMessageException("Expected '%s[%d]' to be a string".formatted(abbreviate(key), i));
+        for (Object it : values) {
+            if (!(it instanceof String tagValue)) {
+                throw new InvalidMessageException("Expected tag filter values to be strings");
             }
             tagValues.add(tagValue);
         }

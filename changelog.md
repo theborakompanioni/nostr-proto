@@ -50,7 +50,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Report clear errors for non-object events, filters, and count results
 - Report a missing `count` property in `COUNT` responses
 - Write the parts of a `birthday` as unsigned numbers (e.g. `4294967295` instead of `-1`); reading still ignores parts above `2147483647`
-- Never cut a surrogate pair when abbreviating a tag filter key for an error message, which left a lone surrogate in the message
 
 ## [0.5.0] - 2026-09-05
 ## Breaking

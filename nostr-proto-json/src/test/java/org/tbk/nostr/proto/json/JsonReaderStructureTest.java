@@ -49,8 +49,7 @@ class JsonReaderStructureTest {
     void itShouldFailToReadNonStringTagFilterValues(String values) {
         InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"#e\":%s}]".formatted(values));
 
-        assertThat(e.getMessage().startsWith("Expected '#e["), is(true));
-        assertThat(e.getMessage().endsWith("]' to be a string"), is(true));
+        assertThat(e.getMessage(), is("Expected tag filter values to be strings"));
         assertThat(e.getType(), is(Optional.of("REQ")));
         assertThat(e.getSubscriptionId(), is(Optional.of("sub")));
     }
@@ -476,15 +475,6 @@ class JsonReaderStructureTest {
     // --- further cases
 
     @Test
-    void itShouldAbbreviateLongTagFilterNamesInErrors() {
-        String name = "#" + "x".repeat(1000);
-
-        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":1}]".formatted(name));
-
-        assertThat(e.getMessage(), is("Expected property '%s...' to be an array".formatted(name.substring(0, 32))));
-    }
-
-    @Test
     void itShouldIgnoreTagFilterWithoutName() {
         Filter filter = JsonReader.fromJson("[\"REQ\",\"sub\",{\"#\":[\"a\"],\"kinds\":[1]}]", Request.newBuilder())
                 .getReq().getFilters(0);
@@ -544,24 +534,26 @@ class JsonReaderStructureTest {
         assertThat(e.getMessage(), is("Expected profile metadata to be a JSON object"));
     }
 
-    @Test
-    void itShouldReplaceControlCharactersOfQuotedKeys() {
-        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"#a\\nb\\u0000c\":5}]");
+    @ParameterizedTest
+    @ValueSource(strings = {"#e", "#a\\nb\\u0000c", "#a\\u2028b", "#a\\u202eb", "#a😀b"})
+    void itShouldNotQuoteTagFilterKeysInErrors(String key) {
+        // keys are untrusted input of any length and content, so messages never contain them
+        InvalidMessageException notArray = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":5}]".formatted(key));
+        InvalidMessageException notString = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":[1]}]".formatted(key));
 
-        assertThat(e.getMessage(), is("Expected property '#a?b?c' to be an array"));
+        assertThat(notArray.getMessage(), is("Expected tag filter values to be an array"));
+        assertThat(notString.getMessage(), is("Expected tag filter values to be strings"));
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"\\u0085", "\\u2028", "\\u2029", "\\u202e", "\\u200b"})
-    void itShouldReplaceUnicodeLineBreaksAndFormatCharactersOfQuotedKeys(String escaped) {
-        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"#a%sb\":5}]".formatted(escaped));
+    @Test
+    void itShouldNotQuoteLongTagFilterKeysInErrors() {
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"#%s\":5}]".formatted("x".repeat(40_000)));
 
-        assertThat(e.getMessage(), is("Expected property '#a?b' to be an array"));
+        assertThat(e.getMessage(), is("Expected tag filter values to be an array"));
     }
 
     @Test
     void itShouldKeepTheOriginalKeyOfTagFilters() {
-        // only the quote in error messages is replaced
         Request request = JsonReader.fromJson("[\"REQ\",\"sub\",{\"#a\\u2028b\":[\"x\"]}]", Request.newBuilder());
 
         assertThat(request.getReq().getFilters(0).getTags(0).getName(), is("a\u2028b"));
@@ -604,26 +596,6 @@ class JsonReaderStructureTest {
         Request request = JsonReader.fromJson("[\"NEG-OPEN\",\"]\\\"]\"] ", Request.newBuilder());
 
         assertThat(request.getUnknown().getJson(), is("[\"NEG-OPEN\",\"]\\\"]\"]"));
-    }
-
-    @Test
-    void itShouldAbbreviateLongQuotedKeys() {
-        // just below the maximum length of keys of the parser (50000 characters)
-        String key = "#" + "a".repeat(49_000);
-
-        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":5}]".formatted(key));
-
-        assertThat(e.getMessage(), is("Expected property '%s...' to be an array".formatted(key.substring(0, 32))));
-    }
-
-    @Test
-    void itShouldNotSplitSurrogatePairsWhenAbbreviatingQuotedKeys() {
-        // the emoji (a surrogate pair) spans the 32nd and 33rd character, so it is cut as a whole
-        String key = "#" + "a".repeat(30) + "😀" + "b";
-
-        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":5}]".formatted(key));
-
-        assertThat(e.getMessage(), is("Expected property '#%s...' to be an array".formatted("a".repeat(30))));
     }
 
     @Test
