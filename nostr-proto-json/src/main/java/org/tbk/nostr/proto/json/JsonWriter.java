@@ -37,7 +37,8 @@ public final class JsonWriter {
      * Writes a relay message.
      *
      * <p>Supported messages are {@code EVENT}, {@code OK}, {@code EOSE}, {@code CLOSED},
-     * {@code NOTICE}, {@code COUNT} and {@code AUTH}.
+     * {@code NOTICE}, {@code COUNT} and {@code AUTH}. An {@link org.tbk.nostr.proto.UnknownMessage}
+     * is written as its JSON, unchanged, or as {@code [<type>]} if no JSON is set.
      *
      * @param val the message to write
      * @return the JSON message
@@ -51,7 +52,8 @@ public final class JsonWriter {
      * Writes a client message.
      *
      * <p>Supported messages are {@code EVENT}, {@code REQ}, {@code CLOSE}, {@code COUNT} and
-     * {@code AUTH}.
+     * {@code AUTH}. An {@link org.tbk.nostr.proto.UnknownMessage} is written as its JSON,
+     * unchanged, or as {@code [<type>]} if no JSON is set.
      *
      * @param val the message to write
      * @return the JSON message

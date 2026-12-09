@@ -205,4 +205,89 @@ class Nip01ValidatorTest {
         assertThat(e.getType(), is(Optional.empty()));
         assertThat(e.getEventId(), is(Optional.of(ID_HEX)));
     }
+
+    @Test
+    void itShouldAcceptValidResponses() {
+        List<Response> responses = List.of(
+                Response.newBuilder().setEvent(EventResponse.newBuilder().setSubscriptionId("sub").setEvent(validEvent())).build(),
+                Response.newBuilder().setOk(OkResponse.newBuilder().setEventId(ID).setSuccess(true)).build(),
+                Response.newBuilder().setEose(EoseResponse.newBuilder().setSubscriptionId("sub")).build(),
+                Response.newBuilder().setClosed(ClosedResponse.newBuilder().setSubscriptionId("sub")).build(),
+                Response.newBuilder().setCount(CountResponse.newBuilder().setSubscriptionId("sub")).build(),
+                Response.newBuilder().setNotice(NoticeResponse.newBuilder().setMessage("")).build(),
+                Response.newBuilder().setAuth(AuthResponse.newBuilder().setChallenge("")).build());
+
+        for (Response response : responses) {
+            assertThat(response.toString(), Nip01Validator.validate(response), is(empty()));
+            assertThat(Nip01Validator.requireValid(response), is(response));
+        }
+    }
+
+    @Test
+    void itShouldReportInvalidSubscriptionIdsOfResponses() {
+        String tooLong = "x".repeat(65);
+        List<Response> responses = List.of(
+                Response.newBuilder().setEvent(EventResponse.newBuilder().setSubscriptionId(tooLong).setEvent(validEvent())).build(),
+                Response.newBuilder().setEose(EoseResponse.newBuilder().setSubscriptionId(tooLong)).build(),
+                Response.newBuilder().setClosed(ClosedResponse.newBuilder().setSubscriptionId(tooLong)).build(),
+                Response.newBuilder().setCount(CountResponse.newBuilder().setSubscriptionId(tooLong)).build());
+
+        for (Response response : responses) {
+            List<NostrViolation> violations = Nip01Validator.responses().validate(response);
+            assertThat(messages(violations), contains("Expected subscription id to be 1 to 64 characters"));
+            assertThat(violations.getFirst().type(), is(response.getKindCase().name()));
+            assertThat(violations.getFirst().subscriptionId(), is(tooLong));
+        }
+    }
+
+    @Test
+    void itShouldReportInvalidEventOfEventResponse() {
+        Response response = Response.newBuilder()
+                .setEvent(EventResponse.newBuilder().setSubscriptionId("sub").setEvent(validEvent().setSig(ByteString.EMPTY)))
+                .build();
+
+        assertThat(Nip01Validator.validate(response), contains(
+                new NostrViolation("Expected event sig to be 64 bytes", "EVENT", "sub", ID_HEX)));
+    }
+
+    @Test
+    void itShouldReportInvalidEventIdOfOkResponse() {
+        InvalidMessageException e = assertThrows(InvalidMessageException.class, () -> Nip01Validator.requireValid(Response.newBuilder()
+                .setOk(OkResponse.newBuilder().setEventId(ByteString.fromHex("ab")))
+                .build()));
+
+        assertThat(e.getMessage(), is("Expected event id to be 32 bytes"));
+        assertThat(e.getType(), is(Optional.of("OK")));
+        assertThat(e.getEventId(), is(Optional.of("ab")));
+
+        assertThat(Nip01Validator.validate(Response.newBuilder().setOk(OkResponse.getDefaultInstance()).build()), contains(
+                new NostrViolation("Expected event id to be 32 bytes", "OK", null, null)));
+    }
+
+    @Test
+    void itShouldReportMissingMessageTypeOfResponse() {
+        assertThat(messages(Nip01Validator.validate(Response.getDefaultInstance())), contains("Missing message type"));
+    }
+
+    @Test
+    void itShouldNotCheckUnknownMessages() {
+        // NIP-01 does not cover them; whether they are accepted is up to the consumer
+        UnknownMessage unknown = UnknownMessage.newBuilder().setType("NEG-OPEN").setJson("[\"NEG-OPEN\",\"\"]").build();
+
+        assertThat(Nip01Validator.validate(Request.newBuilder().setUnknown(unknown).build()), is(empty()));
+        assertThat(Nip01Validator.validate(Response.newBuilder().setUnknown(unknown).build()), is(empty()));
+    }
+
+    @Test
+    void itShouldRejectUnknownMessagesWithCustomRule() {
+        NostrValidator<Request> validator = Nip01Validator.requests().and(request -> request.hasUnknown()
+                ? List.of(new NostrViolation("Unsupported message type", request.getUnknown().getType(), null, null))
+                : List.of());
+
+        Request request = JsonReader.fromJson("[\"NEG-OPEN\",\"sub\",{},\"6100\"]", Request.newBuilder());
+        InvalidMessageException e = assertThrows(InvalidMessageException.class, () -> validator.requireValid(request));
+
+        assertThat(e.getMessage(), is("Unsupported message type"));
+        assertThat(e.getType(), is(Optional.of("NEG-OPEN")));
+    }
 }

@@ -9,6 +9,7 @@ import org.tbk.nostr.proto.IdList;
 import org.tbk.nostr.proto.KindList;
 import org.tbk.nostr.proto.TagFilter;
 import org.tbk.nostr.proto.TagValue;
+import org.tbk.nostr.proto.UnknownMessage;
 import tools.jackson.jr.ob.JSON;
 import tools.jackson.jr.ob.JSONComposer;
 import tools.jackson.jr.ob.comp.ArrayComposer;
@@ -48,6 +49,19 @@ final class Json {
      * @throws InvalidMessageException if the input is not a single JSON value
      */
     static Object parse(String val) {
+        Object value = parseFirstValue(val);
+        assertNoTrailingContent(val);
+        return value;
+    }
+
+    /**
+     * Parses the first JSON value; {@code null} input and malformed JSON are rejected, trailing
+     * content is not checked, so that callers can report it with the context of the value
+     * (see {@link #assertNoTrailingContent(String)}).
+     *
+     * @throws InvalidMessageException if the input does not start with a JSON value
+     */
+    static Object parseFirstValue(String val) {
         if (val == null) {
             throw new InvalidMessageException("Expected a JSON value");
         }
@@ -58,15 +72,14 @@ final class Json {
             // the parser's message may quote the input, so it is not used
             throw new InvalidMessageException("Invalid JSON", e);
         }
-        assertNoTrailingContent(val);
         return value;
     }
 
     /**
-     * Parses a NIP-01 message, which is a JSON array.
+     * Parses a NIP-01 message, which is a JSON array; trailing content is not checked.
      */
     static List<Object> messageFrom(String val) {
-        if (parse(val) instanceof List<?> list) {
+        if (parseFirstValue(val) instanceof List<?> list) {
             @SuppressWarnings("unchecked")
             List<Object> message = (List<Object>) list;
             return message;
@@ -91,8 +104,14 @@ final class Json {
         throw new InvalidMessageException("Expected message type to be a string");
     }
 
-    static InvalidMessageException unknownMessageType(String type) {
-        return new InvalidMessageException("Unknown message type '%s'".formatted(abbreviate(type)));
+    /**
+     * Returns a message of a type this library does not model, kept as it was sent.
+     */
+    static UnknownMessage unknownMessage(String type, String val) {
+        return UnknownMessage.newBuilder()
+                .setType(type)
+                .setJson(val.strip())
+                .build();
     }
 
     /**
@@ -188,7 +207,12 @@ final class Json {
         throw new InvalidMessageException("Expected property '%s' to be an array".formatted(name));
     }
 
-    private static void assertNoTrailingContent(String val) {
+    /**
+     * Rejects content after the first JSON value, except whitespace.
+     *
+     * @throws InvalidMessageException if there is trailing content
+     */
+    static void assertNoTrailingContent(String val) {
         int end = findEndOfJsonValue(val);
         if (end < 0) {
             return;
@@ -570,6 +594,14 @@ final class Json {
         return list.getValuesList().stream()
                 .map(it -> HexFormat.of().formatHex(it.toByteArray()))
                 .toList();
+    }
+
+    /**
+     * Writes a message of a type this library does not model: its JSON as-is, or {@code [<type>]}
+     * if no JSON is set. The JSON is not checked, so anything can be sent, e.g. to test relays.
+     */
+    static String toJson(UnknownMessage val) {
+        return val.getJson().isEmpty() ? toJsonArray(json, val.getType()) : val.getJson();
     }
 
     static String toJsonArray(JSON json, String... values) {

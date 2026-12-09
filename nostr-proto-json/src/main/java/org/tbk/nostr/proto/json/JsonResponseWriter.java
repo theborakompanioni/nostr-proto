@@ -28,6 +28,7 @@ final class JsonResponseWriter {
             case NOTICE -> toJson(val.getNotice());
             case COUNT -> toJson(val.getCount());
             case AUTH -> toJson(val.getAuth());
+            case UNKNOWN -> Json.toJson(val.getUnknown());
             case KIND_NOT_SET -> throw new IllegalArgumentException("Kind not set");
         };
     }

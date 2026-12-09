@@ -9,6 +9,7 @@ import java.util.Map;
  * Reads NIP-01 client messages from JSON.
  *
  * <p>Only the structure is checked; see {@link Nip01Validator} for the constraints of NIP-01.
+ * Messages of other types are returned as {@link UnknownMessage}.
  */
 final class JsonRequestReader {
 
@@ -20,6 +21,7 @@ final class JsonRequestReader {
         List<Object> message = Json.messageFrom(val);
         String type = Json.messageTypeFrom(message);
         try {
+            Json.assertNoTrailingContent(val);
             return switch (type) {
                 // ["EVENT", <event JSON as defined above>]
                 case "EVENT" -> request.setEvent(EventRequest.newBuilder()
@@ -43,14 +45,15 @@ final class JsonRequestReader {
                 case "AUTH" -> request.setAuth(AuthRequest.newBuilder()
                                 .setEvent(eventFrom(message)))
                         .build();
-                default -> throw Json.unknownMessageType(type);
+                // e.g. ["NEG-OPEN", ...] from NIP-77
+                default -> request.setUnknown(Json.unknownMessage(type, val)).build();
             };
         } catch (InvalidMessageException e) {
             throw switch (type) {
                 case "EVENT", "AUTH" -> e.withContext(type, null,
                         message.size() > 1 ? Json.eventIdOrNull(message.get(1)) : null);
                 case "REQ", "CLOSE", "COUNT" -> e.withContext(type, Json.stringElementOrNull(message, 1), null);
-                default -> e;
+                default -> e.withContext(type, null, null);
             };
         }
     }

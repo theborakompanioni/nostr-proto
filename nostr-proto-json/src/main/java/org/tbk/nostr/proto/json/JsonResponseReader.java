@@ -11,6 +11,7 @@ import java.util.Map;
  * Reads NIP-01 relay messages from JSON.
  *
  * <p>Only the structure is checked; see {@link Nip01Validator} for the constraints of NIP-01.
+ * Messages of other types are returned as {@link UnknownMessage}.
  */
 final class JsonResponseReader {
 
@@ -22,6 +23,7 @@ final class JsonResponseReader {
         List<Object> message = Json.messageFrom(val);
         String type = Json.messageTypeFrom(message);
         try {
+            Json.assertNoTrailingContent(val);
             return switch (type) {
                 // ["EVENT", <subscription_id>, <event JSON as defined above>]
                 case "EVENT" -> {
@@ -77,7 +79,8 @@ final class JsonResponseReader {
                 case "AUTH" -> response.setAuth(AuthResponse.newBuilder()
                                 .setChallenge(Json.stringFrom(Json.element(message, 1, "challenge"), "challenge")))
                         .build();
-                default -> throw Json.unknownMessageType(type);
+                // e.g. ["NEG-MSG", ...] from NIP-77
+                default -> response.setUnknown(Json.unknownMessage(type, val)).build();
             };
         } catch (InvalidMessageException e) {
             throw switch (type) {
@@ -85,8 +88,7 @@ final class JsonResponseReader {
                         message.size() > 2 ? Json.eventIdOrNull(message.get(2)) : null);
                 case "OK" -> e.withContext(type, null, message.size() > 1 ? Json.hexOrNull(message.get(1)) : null);
                 case "EOSE", "CLOSED", "COUNT" -> e.withContext(type, Json.stringElementOrNull(message, 1), null);
-                case "NOTICE", "AUTH" -> e.withContext(type, null, null);
-                default -> e;
+                default -> e.withContext(type, null, null);
             };
         }
     }

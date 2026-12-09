@@ -126,6 +126,24 @@ Response notice = JsonReader.fromJson("""
         """, Response.newBuilder());
 ```
 
+#### Messages of other NIPs
+
+Message types this library does not model (e.g. `NEG-OPEN` and `NEG-MSG` from NIP-77) are read
+as `UnknownMessage`, which keeps the type and the complete JSON as sent, so that consumers can
+support other NIPs themselves:
+
+```java
+Response response = JsonReader.fromJson(json, Response.newBuilder());
+switch (response.getKindCase()) {
+    case EVENT -> handleEvent(response.getEvent());
+    // ...
+    case UNKNOWN -> handleOther(response.getUnknown().getType(), response.getUnknown().getJson());
+}
+```
+
+`JsonWriter` writes an `UnknownMessage` as its JSON, unchanged. The JSON is untrusted input of
+any size.
+
 #### Validation
 
 Parsing and validation are separate, so that `nostr-proto` can also build and send invalid
@@ -138,13 +156,18 @@ messages, e.g. to test relays:
   numbers). Hex is decoded, but its length is not checked (`"ab"` is one byte, `"xyz"` is an
   error). `["REQ","sub"]` without filters is accepted. Numbers may be integral floats (`1.0`,
   `1e3`), but not `1.5`.
-- `Nip01Validator` checks the **NIP-01** constraints: subscription ids are 1 to 64 characters,
-  `ids` and `authors` are 32 bytes, `kinds` are between 0 and 65535, and events have a 32-byte
-  `id` and `pubkey` and a 64-byte `sig`. Tag filter values (e.g. `#e`, `#p`) are not checked, as
-  that is relay policy.
+- `Nip01Validator` checks the **NIP-01** constraints of client messages, relay messages and
+  events: subscription ids are 1 to 64 characters, `ids` and `authors` are 32 bytes, `kinds` are
+  between 0 and 65535, events have a 32-byte `id` and `pubkey` and a 64-byte `sig`, and `OK`
+  messages have a 32-byte event id. Tag filter values (e.g. `#e`, `#p`) and unknown messages are
+  not checked.
 
-Both report problems with short messages that are safe to send back to a client, along with the
-message type, subscription id and event id where known:
+Both throw an `InvalidMessageException` (an `IllegalArgumentException`) with a short message that
+contains no input beyond a short excerpt. Where it could be read, the exception carries:
+
+- `getType()`: the message type as sent, e.g. `REQ`
+- `getSubscriptionId()`: the subscription id, if the message type has one
+- `getEventId()`: the event id as lowercase hex, if the message has an event or event id
 
 ```java
 import org.tbk.nostr.proto.json.InvalidMessageException;
@@ -154,22 +177,16 @@ try {
     Request request = Nip01Validator.requireValid(JsonReader.fromJson(json, Request.newBuilder()));
     // ...
 } catch (InvalidMessageException e) {
-    // e.g. "Unknown message type 'NEG-OPEN'" or "Expected subscription id to be 1 to 64 characters"
-    String reason = "invalid: " + e.getMessage();
-    if (e.getSubscriptionId().isPresent()) {
-        // reply with ["CLOSED", <subscription_id>, reason]
-    } else if (e.getEventId().isPresent()) {
-        // reply with ["OK", <event_id>, false, reason]
-    } else {
-        // reply with ["NOTICE", reason]
-    }
+    // e.g. "Expected subscription id to be 1 to 64 characters"
+    String reason = e.getMessage();
+    Optional<String> subscriptionId = e.getSubscriptionId();
+    // ...
 }
 ```
 
 `Nip01Validator.validate(request)` returns all violations instead of throwing.
 
-The NIP-01 rules are a `NostrValidator`, so additional rules (e.g. relay policy) can be added
-with `and`:
+The NIP-01 rules are a `NostrValidator`, so additional rules can be added with `and`:
 
 ```java
 import org.tbk.nostr.proto.json.NostrValidator;
@@ -183,7 +200,8 @@ NostrValidator<Request> validator = Nip01Validator.requests().and(maxTenFilters)
 Request valid = validator.requireValid(request);
 ```
 
-`Nip01Validator.events()` provides the rules for events on their own.
+`Nip01Validator.responses()` and `Nip01Validator.events()` provide the rules for relay messages
+and events.
 
 ### Jackson
 

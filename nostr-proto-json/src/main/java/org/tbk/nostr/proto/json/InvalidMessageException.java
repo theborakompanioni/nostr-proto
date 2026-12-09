@@ -4,22 +4,25 @@ import java.io.Serial;
 import java.util.Optional;
 
 /**
- * Thrown when a message cannot be read because its structure does not match the model.
+ * Thrown when a message cannot be read because its structure does not match the model, or when it
+ * violates a rule of a {@link NostrValidator}.
  *
- * <p>The message is short and safe to send back to a client (e.g. in a {@code NOTICE} or
- * {@code CLOSED} message); it does not echo arbitrary input. Where it could be read before the
- * error occurred, the exception carries the message type, the subscription id and the event id,
- * so a relay can reply with a matching {@code CLOSED} or {@code OK} message.
+ * <p>The message is short and contains no input beyond a short excerpt, so it is safe to send
+ * back to a client. Where it could be read, the exception carries the message type as sent, the
+ * subscription id (if the message type has one) and the event id; what to do with them is up to
+ * the caller.
  *
  * <pre>{@code
  * try {
  *     Request request = JsonReader.fromJson(json, Request.newBuilder());
  * } catch (InvalidMessageException e) {
- *     e.getSubscriptionId().ifPresent(id -> ...); // reply with ["CLOSED", id, "invalid: " + e.getMessage()]
+ *     String reason = e.getMessage();
+ *     Optional<String> subscriptionId = e.getSubscriptionId();
  * }
  * }</pre>
  *
  * @see JsonReader
+ * @see NostrValidator
  */
 public class InvalidMessageException extends IllegalArgumentException {
 
@@ -69,7 +72,8 @@ public class InvalidMessageException extends IllegalArgumentException {
     }
 
     /**
-     * Returns the message type, e.g. {@code REQ}, if it is known.
+     * Returns the message type as sent, e.g. {@code REQ}, if it could be read; it may be a type
+     * this library does not model.
      *
      * @return the message type
      */

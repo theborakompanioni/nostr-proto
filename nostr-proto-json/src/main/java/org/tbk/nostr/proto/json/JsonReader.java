@@ -45,7 +45,8 @@ public final class JsonReader {
      * Reads a client message.
      *
      * <p>Supported commands are {@code EVENT}, {@code REQ}, {@code CLOSE}, {@code COUNT} and
-     * {@code AUTH}.
+     * {@code AUTH}. Messages of other types (e.g. {@code NEG-OPEN} from NIP-77) are returned as
+     * {@link org.tbk.nostr.proto.UnknownMessage}, so that consumers can support them.
      *
      * @param val     the JSON message
      * @param request the builder to populate
@@ -60,7 +61,8 @@ public final class JsonReader {
      * Reads a relay message.
      *
      * <p>Supported messages are {@code EVENT}, {@code OK}, {@code EOSE}, {@code CLOSED},
-     * {@code NOTICE}, {@code COUNT} and {@code AUTH}.
+     * {@code NOTICE}, {@code COUNT} and {@code AUTH}. Messages of other types (e.g.
+     * {@code NEG-MSG} from NIP-77) are returned as {@link org.tbk.nostr.proto.UnknownMessage}.
      *
      * @param val      the JSON message
      * @param response the builder to populate
@@ -100,8 +102,9 @@ public final class JsonReader {
      * @throws InvalidMessageException if a required property is missing or has an invalid value
      */
     public static Event fromJson(String val, Event.Builder event) {
-        Map<String, Object> map = Json.mapFrom(val, "event");
+        Map<String, Object> map = Json.asJsonObject(Json.parseFirstValue(val), "event");
         try {
+            Json.assertNoTrailingContent(val);
             return Json.eventFromMap(map, event);
         } catch (InvalidMessageException e) {
             throw e.withContext(null, null, Json.eventIdOrNull(map));

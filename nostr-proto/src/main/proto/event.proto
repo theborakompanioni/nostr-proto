@@ -42,7 +42,18 @@ message Request {
     CloseRequest close = 3 [json_name = "close"];
     CountRequest count = 4 [json_name = "count"];
     AuthRequest auth = 5 [json_name = "auth"];
+    // a message of a type this library does not model, e.g. from NIP-77 (`NEG-OPEN`)
+    UnknownMessage unknown = 15 [json_name = "unknown"];
   }
+}
+
+// A message of a type this library does not model, kept as it was sent so that consumers can
+// support other NIPs themselves. The JSON is untrusted input of any size.
+message UnknownMessage {
+  // the first element of the message, e.g. "NEG-OPEN"
+  string type = 1 [json_name = "type"];
+  // the complete message as JSON, e.g. ["NEG-OPEN","sub",{},"6100"]
+  string json = 2 [json_name = "json"];
 }
 
 // ["EVENT", <event JSON as defined above>], used to publish events.
@@ -141,6 +152,8 @@ message Response {
     NoticeResponse notice = 5 [json_name = "notice"];
     CountResponse count = 6 [json_name = "count"];
     AuthResponse auth = 7 [json_name = "auth"];
+    // a message of a type this library does not model, e.g. from NIP-77 (`NEG-MSG`)
+    UnknownMessage unknown = 15 [json_name = "unknown"];
   }
 }
 

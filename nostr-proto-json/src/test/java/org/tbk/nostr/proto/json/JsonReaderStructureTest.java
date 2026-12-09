@@ -193,31 +193,96 @@ class JsonReaderStructureTest {
 
     // --- errors
 
+    // --- message types this library does not model
+
     @ParameterizedTest
     @ValueSource(strings = {"NEG-OPEN", "req", "Event", "KIND_NOT_SET", ""})
-    void itShouldFailToReadUnknownMessageType(String type) {
-        String json = "[\"%s\",\"sub\"]".formatted(type);
+    void itShouldReadUnknownMessageTypes(String type) {
+        String json = "[\"%s\",\"sub\",{\"a\":[1,null]},\"6100\"]".formatted(type);
+        UnknownMessage expected = UnknownMessage.newBuilder().setType(type).setJson(json).build();
 
-        InvalidMessageException request = readRequestFailing(json);
-        assertThat(request.getMessage(), is("Unknown message type '%s'".formatted(type)));
-        assertThat(request.getType(), is(Optional.empty()));
-        assertThat(request.getSubscriptionId(), is(Optional.empty()));
+        Request request = JsonReader.fromJson(json, Request.newBuilder());
+        assertThat(request.getKindCase(), is(Request.KindCase.UNKNOWN));
+        assertThat(request.getUnknown(), is(expected));
 
-        InvalidMessageException response = readResponseFailing(json);
-        assertThat(response.getMessage(), is("Unknown message type '%s'".formatted(type)));
+        Response response = JsonReader.fromJson(json, Response.newBuilder());
+        assertThat(response.getKindCase(), is(Response.KindCase.UNKNOWN));
+        assertThat(response.getUnknown(), is(expected));
     }
 
     @Test
-    void itShouldAbbreviateLongUnknownMessageType() {
-        InvalidMessageException e = readRequestFailing("[\"%s\"]".formatted("X".repeat(1000)));
+    void itShouldKeepUnknownMessageAsSent() {
+        // the JSON is kept as it was sent (without surrounding whitespace), not reformatted
+        String json = "[ \"NEG-MSG\" , \"sub\", \"\\u0061\" ]";
 
-        assertThat(e.getMessage(), is("Unknown message type '%s...'".formatted("X".repeat(32))));
+        Response response = JsonReader.fromJson(" \n" + json + "\t", Response.newBuilder());
+
+        assertThat(response.getUnknown().getJson(), is(json));
+        assertThat(JsonWriter.toJson(response), is(json));
     }
 
     @Test
-    void itShouldReportResponseTypesAsUnknownRequestTypesAndViceVersa() {
-        assertThat(readRequestFailing("[\"NOTICE\",\"hello\"]").getMessage(), is("Unknown message type 'NOTICE'"));
-        assertThat(readResponseFailing("[\"REQ\",\"sub\"]").getMessage(), is("Unknown message type 'REQ'"));
+    void itShouldReadModelledTypesOfTheOtherDirectionAsUnknown() {
+        // e.g. a relay receiving a relay message from a client
+        assertThat(JsonReader.fromJson("[\"NOTICE\",\"hello\"]", Request.newBuilder()).getUnknown().getType(), is("NOTICE"));
+        assertThat(JsonReader.fromJson("[\"REQ\",\"sub\"]", Response.newBuilder()).getUnknown().getType(), is("REQ"));
+    }
+
+    @Test
+    void itShouldWriteUnknownMessages() {
+        Request request = Request.newBuilder()
+                .setUnknown(UnknownMessage.newBuilder()
+                        .setType("NEG-OPEN")
+                        .setJson("[\"NEG-OPEN\",\"sub\",{},\"6100\"]"))
+                .build();
+        assertThat(JsonWriter.toJson(request), is("[\"NEG-OPEN\",\"sub\",{},\"6100\"]"));
+
+        // the JSON is written unchecked, e.g. to test how a relay handles invalid messages
+        Request invalid = Request.newBuilder()
+                .setUnknown(UnknownMessage.newBuilder().setType("X").setJson("not json"))
+                .build();
+        assertThat(JsonWriter.toJson(invalid), is("not json"));
+
+        Response typeOnly = Response.newBuilder()
+                .setUnknown(UnknownMessage.newBuilder().setType("NEG-ERR"))
+                .build();
+        assertThat(JsonWriter.toJson(typeOnly), is("[\"NEG-ERR\"]"));
+    }
+
+    @Test
+    void itShouldRejectTrailingContentOfUnknownMessages() {
+        InvalidMessageException e = readRequestFailing("[\"NEG-OPEN\",\"sub\"] x");
+
+        assertThat(e.getMessage(), is("Unexpected trailing content"));
+        assertThat(e.getType(), is(Optional.of("NEG-OPEN")));
+        // an unknown message type gives no meaning to its other elements
+        assertThat(e.getSubscriptionId(), is(Optional.empty()));
+    }
+
+    // --- errors
+
+    @Test
+    void itShouldCarryContextOnTrailingContent() {
+        InvalidMessageException req = readRequestFailing("[\"REQ\",\"sub\",{}] x");
+        assertThat(req.getMessage(), is("Unexpected trailing content"));
+        assertThat(req.getType(), is(Optional.of("REQ")));
+        assertThat(req.getSubscriptionId(), is(Optional.of("sub")));
+
+        InvalidMessageException event = readRequestFailing("[\"EVENT\",%s]]".formatted(event("\"" + EVENT_ID + "\"", "[]")));
+        assertThat(event.getType(), is(Optional.of("EVENT")));
+        assertThat(event.getEventId(), is(Optional.of(EVENT_ID)));
+
+        InvalidMessageException ok = readResponseFailing("[\"OK\",\"%s\",true,\"\"]{}".formatted(EVENT_ID));
+        assertThat(ok.getType(), is(Optional.of("OK")));
+        assertThat(ok.getEventId(), is(Optional.of(EVENT_ID)));
+
+        InvalidMessageException eose = readResponseFailing("[\"EOSE\",\"sub\"] []");
+        assertThat(eose.getSubscriptionId(), is(Optional.of("sub")));
+
+        InvalidMessageException standaloneEvent = assertThrows(InvalidMessageException.class,
+                () -> JsonReader.fromJson(event("\"" + EVENT_ID + "\"", "[]") + " {}", Event.newBuilder()));
+        assertThat(standaloneEvent.getMessage(), is("Unexpected trailing content"));
+        assertThat(standaloneEvent.getEventId(), is(Optional.of(EVENT_ID)));
     }
 
     @Test
@@ -328,7 +393,7 @@ class JsonReaderStructureTest {
     @Test
     void itShouldBeAnIllegalArgumentException() {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> JsonReader.fromJson("[\"NEG-OPEN\"]", Request.newBuilder()));
+                () -> JsonReader.fromJson("[1]", Request.newBuilder()));
 
         assertThat(e instanceof InvalidMessageException, is(true));
     }

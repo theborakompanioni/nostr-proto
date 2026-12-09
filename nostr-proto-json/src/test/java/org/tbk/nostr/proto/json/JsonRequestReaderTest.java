@@ -430,8 +430,7 @@ class JsonRequestReaderTest {
 
     @Test
     void itShouldFailToParseRequestWithInvalidCommand() {
-        assertThrows(IllegalArgumentException.class, () -> JsonRequestReader.fromJson("[\"FOO\"]", Request.newBuilder()));
-        assertThrows(IllegalArgumentException.class, () -> JsonRequestReader.fromJson("[1]", Request.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("[1]", Request.newBuilder()));
     }
 
     @Test
@@ -563,11 +562,11 @@ class JsonRequestReaderTest {
     }
 
     @Test
-    void itShouldFailToParseRequestWithKindNotSetCommand() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> JsonReader.fromJson("[\"KIND_NOT_SET\"]", Request.newBuilder()));
+    void itShouldParseRequestWithKindNotSetCommandAsUnknown() {
+        Request message = JsonReader.fromJson("[\"KIND_NOT_SET\"]", Request.newBuilder());
 
-        assertThat(e.getMessage(), is("Unknown message type 'KIND_NOT_SET'"));
+        assertThat(message.getKindCase(), is(Request.KindCase.UNKNOWN));
+        assertThat(message.getUnknown().getType(), is("KIND_NOT_SET"));
     }
 
     @Test

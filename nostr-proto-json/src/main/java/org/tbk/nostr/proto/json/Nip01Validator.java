@@ -5,13 +5,14 @@ import org.tbk.nostr.proto.Event;
 import org.tbk.nostr.proto.Filter;
 import org.tbk.nostr.proto.IdList;
 import org.tbk.nostr.proto.Request;
+import org.tbk.nostr.proto.Response;
 
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks requests and events against the constraints of NIP-01 that {@link JsonReader} does not
+ * Checks client messages, relay messages and events against the constraints of NIP-01 that {@link JsonReader} does not
  * check, because it only checks the structure of a message.
  *
  * <p>Validation is opt-in: a relay validates what it reads, while a test client can build and
@@ -21,7 +22,11 @@ import java.util.List;
  *   <li>{@code ids} and {@code authors} of filters are 32 bytes</li>
  *   <li>{@code kinds} of filters and the {@code kind} of events are between 0 and 65535</li>
  *   <li>the {@code id} and {@code pubkey} of events are 32 bytes, the {@code sig} is 64 bytes</li>
+ *   <li>the event id of {@code OK} messages is 32 bytes</li>
  * </ul>
+ *
+ * <p>Messages of types this library does not model ({@link org.tbk.nostr.proto.UnknownMessage})
+ * are not covered by NIP-01 and are not checked; add a custom rule to reject them if needed.
  *
  * <p>Values of tag filters (e.g. {@code #e} and {@code #p}) are not checked, as accepting them is
  * a matter of relay policy; neither are signatures.
@@ -47,7 +52,8 @@ public final class Nip01Validator {
     private static final long MAX_KIND = 65535;
 
     private static final NostrValidator<Request> REQUESTS = Nip01Validator::validateRequest;
-    private static final NostrValidator<Event> EVENTS = event -> validateEvent(event, null);
+    private static final NostrValidator<Response> RESPONSES = Nip01Validator::validateResponse;
+    private static final NostrValidator<Event> EVENTS = event -> validateEvent(event, null, null);
 
     private Nip01Validator() {
         throw new UnsupportedOperationException();
@@ -61,6 +67,16 @@ public final class Nip01Validator {
      */
     public static NostrValidator<Request> requests() {
         return REQUESTS;
+    }
+
+    /**
+     * Returns the NIP-01 rules for relay messages, including the rules for the events of
+     * {@code EVENT} messages.
+     *
+     * @return the validator
+     */
+    public static NostrValidator<Response> responses() {
+        return RESPONSES;
     }
 
     /**
@@ -80,6 +96,16 @@ public final class Nip01Validator {
      */
     public static List<NostrViolation> validate(Request request) {
         return REQUESTS.validate(request);
+    }
+
+    /**
+     * Validates a relay message; shortcut for {@code responses().validate(response)}.
+     *
+     * @param response the message to validate
+     * @return the violations, empty if the message is valid
+     */
+    public static List<NostrViolation> validate(Response response) {
+        return RESPONSES.validate(response);
     }
 
     /**
@@ -105,6 +131,18 @@ public final class Nip01Validator {
     }
 
     /**
+     * Validates a relay message and returns it if it is valid; shortcut for
+     * {@code responses().requireValid(response)}.
+     *
+     * @param response the message to validate
+     * @return the given message
+     * @throws InvalidMessageException for the first violation
+     */
+    public static Response requireValid(Response response) {
+        return RESPONSES.requireValid(response);
+    }
+
+    /**
      * Validates an event and returns it if it is valid; shortcut for
      * {@code events().requireValid(event)}.
      *
@@ -118,29 +156,53 @@ public final class Nip01Validator {
 
     private static List<NostrViolation> validateRequest(Request request) {
         return switch (request.getKindCase()) {
-            case EVENT -> validateEvent(request.getEvent().getEvent(), "EVENT");
-            case AUTH -> validateEvent(request.getAuth().getEvent(), "AUTH");
+            case EVENT -> validateEvent(request.getEvent().getEvent(), "EVENT", null);
+            case AUTH -> validateEvent(request.getAuth().getEvent(), "AUTH", null);
             case REQ -> validateSubscription("REQ", request.getReq().getId(), request.getReq().getFiltersList());
             case COUNT -> validateSubscription("COUNT", request.getCount().getId(), request.getCount().getFiltersList());
             case CLOSE -> validateSubscription("CLOSE", request.getClose().getId(), List.of());
+            case UNKNOWN -> List.of();
             case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null));
         };
     }
 
-    private static List<NostrViolation> validateEvent(Event event, String type) {
+    private static List<NostrViolation> validateResponse(Response response) {
+        return switch (response.getKindCase()) {
+            case EVENT -> {
+                String subscriptionId = response.getEvent().getSubscriptionId();
+                List<NostrViolation> violations = new ArrayList<>(validateSubscription("EVENT", subscriptionId, List.of()));
+                violations.addAll(validateEvent(response.getEvent().getEvent(), "EVENT", subscriptionId));
+                yield List.copyOf(violations);
+            }
+            case OK -> response.getOk().getEventId().size() == ID_LENGTH
+                    ? List.of()
+                    : List.of(new NostrViolation("Expected event id to be 32 bytes", "OK", null, hexOrNull(response.getOk().getEventId())));
+            case EOSE -> validateSubscription("EOSE", response.getEose().getSubscriptionId(), List.of());
+            case CLOSED -> validateSubscription("CLOSED", response.getClosed().getSubscriptionId(), List.of());
+            case COUNT -> validateSubscription("COUNT", response.getCount().getSubscriptionId(), List.of());
+            case NOTICE, AUTH, UNKNOWN -> List.of();
+            case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null));
+        };
+    }
+
+    private static String hexOrNull(ByteString bytes) {
+        return bytes.isEmpty() ? null : HexFormat.of().formatHex(bytes.toByteArray());
+    }
+
+    private static List<NostrViolation> validateEvent(Event event, String type, String subscriptionId) {
         List<NostrViolation> violations = new ArrayList<>();
-        String eventId = event.getId().isEmpty() ? null : HexFormat.of().formatHex(event.getId().toByteArray());
+        String eventId = hexOrNull(event.getId());
         if (event.getId().size() != ID_LENGTH) {
-            violations.add(new NostrViolation("Expected event id to be 32 bytes", type, null, eventId));
+            violations.add(new NostrViolation("Expected event id to be 32 bytes", type, subscriptionId, eventId));
         }
         if (event.getPubkey().size() != ID_LENGTH) {
-            violations.add(new NostrViolation("Expected event pubkey to be 32 bytes", type, null, eventId));
+            violations.add(new NostrViolation("Expected event pubkey to be 32 bytes", type, subscriptionId, eventId));
         }
         if (Integer.toUnsignedLong(event.getKind()) > MAX_KIND) {
-            violations.add(new NostrViolation("Expected event kind to be between 0 and 65535", type, null, eventId));
+            violations.add(new NostrViolation("Expected event kind to be between 0 and 65535", type, subscriptionId, eventId));
         }
         if (event.getSig().size() != SIG_LENGTH) {
-            violations.add(new NostrViolation("Expected event sig to be 64 bytes", type, null, eventId));
+            violations.add(new NostrViolation("Expected event sig to be 64 bytes", type, subscriptionId, eventId));
         }
         return List.copyOf(violations);
     }
