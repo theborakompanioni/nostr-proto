@@ -625,4 +625,15 @@ class JsonReaderStructureTest {
 
         assertThat(e.getMessage(), is("Expected property '#%s...' to be an array".formatted("a".repeat(30))));
     }
+
+    @Test
+    void itShouldReadDistinctFiltersOnce() {
+        // equal filters are read once; filters that differ only in number notation are equal after reading
+        Request request = JsonReader.fromJson("[\"REQ\",\"sub\",{\"limit\":1},{\"limit\":1},{\"limit\":1.0},{\"limit\":2}]",
+                Request.newBuilder());
+
+        assertThat(request.getReq().getFiltersList(), is(java.util.List.of(
+                Filter.newBuilder().setLimit(1).build(),
+                Filter.newBuilder().setLimit(2).build())));
+    }
 }

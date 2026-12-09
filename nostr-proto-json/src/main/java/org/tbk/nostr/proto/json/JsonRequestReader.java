@@ -71,10 +71,10 @@ final class JsonRequestReader {
      * Returns the filters of a {@code REQ} or {@code COUNT} message; there may be none.
      */
     private static List<Filter> filtersFrom(List<Object> message) {
+        // equal filters are read once; comparing the read filters suffices, as equal JSON objects
+        // give equal filters
         return message.stream().skip(2)
-                .map(it -> Json.asJsonObject(it, "filter"))
-                .distinct()
-                .map(it -> Json.filterFromMap(it, Filter.newBuilder()))
+                .map(it -> Json.filterFromMap(Json.asJsonObject(it, "filter"), Filter.newBuilder()))
                 .distinct()
                 .toList();
     }

@@ -340,7 +340,7 @@ final class Json {
         }
 
         // tags are appended to the builder's tags, unlike when reading a partial event
-        List<TagValue> tags = tagsFromList(tagListsFromValue(map.get(eventTagsField.getJsonName())));
+        List<TagValue> tags = tagsFrom(map.get(eventTagsField.getJsonName()));
 
         return propertiesFromMap(map, event)
                 .addAllTags(tags)
@@ -351,9 +351,9 @@ final class Json {
         propertiesFromMap(map, event);
 
         // tags replace the builder's tags, unless there are none
-        List<List<String>> tags = tagListsFromValue(map.get(eventTagsField.getJsonName()));
+        List<TagValue> tags = tagsFrom(map.get(eventTagsField.getJsonName()));
         if (!tags.isEmpty()) {
-            event.clearTags().addAllTags(tagsFromList(tags));
+            event.clearTags().addAllTags(tags);
         }
         return event;
     }
@@ -388,14 +388,14 @@ final class Json {
     }
 
     /**
-     * Validates the raw JSON value of the {@code tags} property.
+     * Reads the raw JSON value of the {@code tags} property.
      *
      * <p>A {@code null} value is treated as an empty list. Otherwise, the value must be an array
      * of non-empty arrays of strings.
      *
      * @throws InvalidMessageException if the value is not an array of non-empty arrays of strings
      */
-    private static List<List<String>> tagListsFromValue(Object value) {
+    private static List<TagValue> tagsFrom(Object value) {
         if (value == null) {
             return Collections.emptyList();
         }
@@ -404,7 +404,7 @@ final class Json {
             throw new InvalidMessageException("Expected property '%s' to be an array".formatted(name));
         }
 
-        List<List<String>> result = new ArrayList<>(tags.size());
+        List<TagValue> result = new ArrayList<>(tags.size());
         for (int i = 0; i < tags.size(); i++) {
             if (!(tags.get(i) instanceof List<?> tag)) {
                 throw new InvalidMessageException("Expected '%s[%d]' to be an array".formatted(name, i));
@@ -413,25 +413,20 @@ final class Json {
                 // NIP-01: a tag is an array of one or more strings
                 throw new InvalidMessageException("Expected '%s[%d]' to contain at least one string".formatted(name, i));
             }
-            List<String> tagValues = new ArrayList<>(tag.size());
+            TagValue.Builder tagValue = TagValue.newBuilder();
             for (int j = 0; j < tag.size(); j++) {
-                if (!(tag.get(j) instanceof String tagValue)) {
+                if (!(tag.get(j) instanceof String string)) {
                     throw new InvalidMessageException("Expected '%s[%d][%d]' to be a string".formatted(name, i, j));
                 }
-                tagValues.add(tagValue);
+                if (j == 0) {
+                    tagValue.setName(string);
+                } else {
+                    tagValue.addValues(string);
+                }
             }
-            result.add(tagValues);
+            result.add(tagValue.build());
         }
         return result;
-    }
-
-    private static List<TagValue> tagsFromList(List<List<String>> tags) {
-        return tags.stream()
-                .map(it -> TagValue.newBuilder()
-                        .setName(it.getFirst())
-                        .addAllValues(it.stream().skip(1).toList())
-                        .build())
-                .toList();
     }
 
     /**
