@@ -12,8 +12,9 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Checks client messages, relay messages and events against the constraints of NIP-01 that {@link JsonReader} does not
- * check, because it only checks the structure of a message.
+ * Checks client messages, relay messages and events against the constraints of NIP-01 (and of
+ * NIP-45 for {@code COUNT} messages) that {@link JsonReader} does not check, because it only
+ * checks the structure of a message.
  *
  * <p>Validation is opt-in: a relay validates what it reads, while a test client can build and
  * send invalid messages. Checked are:
@@ -23,6 +24,7 @@ import java.util.List;
  *   <li>{@code kinds} of filters and the {@code kind} of events are between 0 and 65535</li>
  *   <li>the {@code id} and {@code pubkey} of events are 32 bytes, the {@code sig} is 64 bytes</li>
  *   <li>the event id of {@code OK} messages is 32 bytes</li>
+ *   <li>the {@code hll} of {@code COUNT} messages, if present, is 256 bytes (NIP-45)</li>
  * </ul>
  *
  * <p>Messages of types this library does not model ({@link org.tbk.nostr.proto.UnknownMessage})
@@ -50,6 +52,7 @@ public final class Nip01Validator {
     private static final int ID_LENGTH = 32;
     private static final int SIG_LENGTH = 64;
     private static final long MAX_KIND = 65535;
+    private static final int HLL_LENGTH = 256;
 
     private static final NostrValidator<Request> REQUESTS = Nip01Validator::validateRequest;
     private static final NostrValidator<Response> RESPONSES = Nip01Validator::validateResponse;
@@ -183,7 +186,17 @@ public final class Nip01Validator {
                     : List.of(new NostrViolation("Expected event id to be 32 bytes", "event_id", "OK", null, hexOrNull(response.getOk().getEventId())));
             case EOSE -> validateSubscription("EOSE", response.getEose().getSubscriptionId(), List.of());
             case CLOSED -> validateSubscription("CLOSED", response.getClosed().getSubscriptionId(), List.of());
-            case COUNT -> validateSubscription("COUNT", response.getCount().getSubscriptionId(), List.of());
+            case COUNT -> {
+                String subscriptionId = response.getCount().getSubscriptionId();
+                ByteString hll = response.getCount().getResult().getHll();
+                List<NostrViolation> violations = validateSubscription("COUNT", subscriptionId, List.of());
+                // NIP-45: hll is optional, and has 256 registers of one byte each
+                if (!hll.isEmpty() && hll.size() != HLL_LENGTH) {
+                    violations = new ArrayList<>(violations);
+                    violations.add(new NostrViolation("Expected hll to be 256 bytes", "result.hll", "COUNT", subscriptionId, null));
+                }
+                yield List.copyOf(violations);
+            }
             case NOTICE, AUTH, UNKNOWN -> List.of();
             case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null, null));
         };

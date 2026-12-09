@@ -150,6 +150,7 @@ class NipExamplesTest {
             assertThat(response.getCount().getResult().getCount(), is(example.getKey()));
             // NIP-45: 256 registers of one byte each
             assertThat(response.getCount().getResult().getHll().size(), is(256));
+            assertThat(Nip01Validator.validate(response), is(List.of()));
             assertThat(JsonWriter.toJson(response), is("""
                     ["COUNT","q",{"count":%d,"approximate":false,"hll":"%s"}]""".formatted(example.getKey(), example.getValue())));
         }

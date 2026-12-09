@@ -26,7 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Document JSON and Jackson usage in the README
 - Document the supported NIPs, pinned to a specific commit
 - `params` of `OK` and `CLOSED` messages; values that are not strings, as NIP-01 requires, are kept as their JSON text, whole numbers in plain form (e.g. `1e3` becomes `"1000"`, `{"a":1}` becomes `"{\"a\":1}"`)
-- `hll` of `COUNT` responses (NIP-45)
+- `hll` of `COUNT` responses (NIP-45); `Nip01Validator` checks that it is 256 bytes
 - `birthday` profile metadata field (NIP-24)
 
 ### Changed

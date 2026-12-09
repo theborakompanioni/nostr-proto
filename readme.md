@@ -162,7 +162,8 @@ messages, e.g. to test relays:
 - `Nip01Validator` checks the **NIP-01** constraints of client messages, relay messages and
   events: subscription ids are 1 to 64 characters, `ids` and `authors` are 32 bytes, `kinds` are
   between 0 and 65535, events have a 32-byte `id` and `pubkey` and a 64-byte `sig`, and `OK`
-  messages have a 32-byte event id. Tag filter values (e.g. `#e`, `#p`) and unknown messages are
+  messages have a 32-byte event id; the `hll` of `COUNT` messages, if present, is 256 bytes
+  (NIP-45). Tag filter values (e.g. `#e`, `#p`) and unknown messages are
   not checked.
 
 Both throw an `InvalidMessageException` (an `IllegalArgumentException`) with a short message that

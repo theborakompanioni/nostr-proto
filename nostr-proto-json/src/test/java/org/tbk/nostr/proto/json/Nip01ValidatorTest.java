@@ -246,6 +246,38 @@ class Nip01ValidatorTest {
         }
     }
 
+    private static Response countResponse(int hllLength) {
+        return Response.newBuilder().setCount(CountResponse.newBuilder()
+                .setSubscriptionId("sub")
+                .setResult(CountResult.newBuilder().setCount(1).setHll(ByteString.copyFrom(new byte[hllLength]))))
+                .build();
+    }
+
+    @Test
+    void itShouldAcceptCountResponseWithOrWithoutHll() {
+        // NIP-45: hll is optional, and has 256 registers of one byte each
+        assertThat(Nip01Validator.validate(countResponse(0)), is(empty()));
+        assertThat(Nip01Validator.validate(countResponse(256)), is(empty()));
+    }
+
+    @Test
+    void itShouldReportHllOfCountResponseWithOtherLength() {
+        for (int length : new int[]{1, 255, 257}) {
+            assertThat(Nip01Validator.validate(countResponse(length)), contains(
+                    new NostrViolation("Expected hll to be 256 bytes", "result.hll", "COUNT", "sub", null)));
+        }
+    }
+
+    @Test
+    void itShouldReportSubscriptionIdBeforeHllOfCountResponse() {
+        Response response = countResponse(1).toBuilder()
+                .setCount(countResponse(1).getCount().toBuilder().setSubscriptionId(""))
+                .build();
+
+        assertThat(messages(Nip01Validator.validate(response)), contains(
+                "Expected subscription id to be 1 to 64 characters", "Expected hll to be 256 bytes"));
+    }
+
     @Test
     void itShouldReportInvalidEventOfEventResponse() {
         Response response = Response.newBuilder()
