@@ -703,6 +703,22 @@ class JsonRequestWriterTest {
         assertThat(json, is("{\"#alt\":[\"reply\"]}"));
     }
 
+    /**
+     * Documents the current behavior: JSON has one {@code #<name>} property per tag name, so tag
+     * filters with the same name are written as one list of their distinct values, which matches
+     * any of them (OR) instead of all of them (AND).
+     */
+    @Test
+    void itShouldMergeTagFiltersWithTheSameNameWhenWriting() {
+        String json = JsonRequestWriter.toJson(Filter.newBuilder()
+                .addTags(TagFilter.newBuilder().setName("t").addValues("a").addValues("b"))
+                .addTags(TagFilter.newBuilder().setName("p").addValues("c"))
+                .addTags(TagFilter.newBuilder().setName("t").addValues("b").addValues("d"))
+                .build());
+
+        assertThat(json, is("{\"#t\":[\"a\",\"b\",\"d\"],\"#p\":[\"c\"]}"));
+    }
+
     @Test
     void itShouldWriteMetadataWithBirthday() {
         String json = JsonWriter.toJson(ProfileMetadata.newBuilder()
