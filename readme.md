@@ -55,8 +55,9 @@ Implemented against the NIPs at commit
 | [NIP-50](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/50.md) | `search` filter                                    |
 | [NIP-57](https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/57.md) | `lud16` metadata field                             |
 
-Event, filter and message validation is intentionally lenient where the spec leaves room (e.g. id
-lengths or `kind` ranges are not checked); signature verification is left to the caller.
+Reading checks the structure of messages only; NIP-01 constraints such as id lengths or `kind`
+ranges are checked by the opt-in `Nip01Validator` (see [Validation](#validation)). Signature
+verification is left to the caller.
 
 
 ## Install
@@ -124,6 +125,48 @@ Response notice = JsonReader.fromJson("""
         ["NOTICE", "hello"]
         """, Response.newBuilder());
 ```
+
+#### Validation
+
+Parsing and validation are separate, so that `nostr-proto` can also build and send invalid
+messages, e.g. to test relays:
+
+- `JsonWriter` is permissive: anything the model can hold is written, e.g. an empty subscription
+  id or a `REQ` without filters.
+- `JsonReader` checks the **structure** only: the JSON shape and value types must match the model,
+  and values are not converted (tag values and `search` must be strings, numbers must be JSON
+  numbers). Hex is decoded, but its length is not checked (`"ab"` is one byte, `"xyz"` is an
+  error). `["REQ","sub"]` without filters is accepted. Numbers may be integral floats (`1.0`,
+  `1e3`), but not `1.5`.
+- `Nip01Validator` checks the **NIP-01** constraints: subscription ids are 1 to 64 characters,
+  `ids` and `authors` are 32 bytes, `kinds` are between 0 and 65535, and events have a 32-byte
+  `id` and `pubkey` and a 64-byte `sig`. Tag filter values (e.g. `#e`, `#p`) are not checked, as
+  that is relay policy.
+
+Both report problems with short messages that are safe to send back to a client, along with the
+message type, subscription id and event id where known:
+
+```java
+import org.tbk.nostr.proto.json.InvalidMessageException;
+import org.tbk.nostr.proto.json.Nip01Validator;
+
+try {
+    Request request = Nip01Validator.requireValid(JsonReader.fromJson(json, Request.newBuilder()));
+    // ...
+} catch (InvalidMessageException e) {
+    // e.g. "Unknown message type 'NEG-OPEN'" or "Expected subscription id to be 1 to 64 characters"
+    String reason = "invalid: " + e.getMessage();
+    if (e.getSubscriptionId().isPresent()) {
+        // reply with ["CLOSED", <subscription_id>, reason]
+    } else if (e.getEventId().isPresent()) {
+        // reply with ["OK", <event_id>, false, reason]
+    } else {
+        // reply with ["NOTICE", reason]
+    }
+}
+```
+
+`Nip01Validator.validate(request)` returns all violations instead of throwing.
 
 ### Jackson
 

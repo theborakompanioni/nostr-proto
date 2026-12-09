@@ -13,9 +13,9 @@ import tools.jackson.jr.ob.JSON;
 import tools.jackson.jr.ob.JSONComposer;
 import tools.jackson.jr.ob.comp.ArrayComposer;
 
+import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.*;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -27,8 +27,12 @@ final class Json {
         throw new UnsupportedOperationException();
     }
 
+    private static final HexFormat HEX = HexFormat.of();
+
     static final JSON json = JSON.std
             .with(JSON.Feature.FAIL_ON_DUPLICATE_MAP_KEYS)
+            // floats are read exactly, so that e.g. 10.0000000000000001 is not taken for an integer
+            .with(JSON.Feature.USE_BIG_DECIMAL_FOR_FLOATS)
             .with(JSON.Feature.READ_ONLY)
             .with(JSON.Feature.PRESERVE_FIELD_ORDERING)
             .with(JSON.Feature.USE_DEFERRED_MAPS)
@@ -38,44 +42,132 @@ final class Json {
     static final JSON jsonPretty = json
             .with(JSON.Feature.PRETTY_PRINT_OUTPUT);
 
-    static Object[] arrayFrom(String val) {
-        Object[] array = json.arrayFrom(val);
+    /**
+     * Parses a JSON value; {@code null} input, malformed JSON and trailing content are rejected.
+     *
+     * @throws InvalidMessageException if the input is not a single JSON value
+     */
+    static Object parse(String val) {
+        if (val == null) {
+            throw new InvalidMessageException("Expected a JSON value");
+        }
+        Object value;
+        try {
+            value = json.anyFrom(val);
+        } catch (RuntimeException e) {
+            // the parser's message may quote the input, so it is not used
+            throw new InvalidMessageException("Invalid JSON", e);
+        }
         assertNoTrailingContent(val);
-        return array;
-    }
-
-    static Map<String, Object> mapFrom(String val) {
-        Map<String, Object> map = json.mapFrom(val);
-        assertNoTrailingContent(val);
-        return map;
+        return value;
     }
 
     /**
-     * Returns the subscription id; NIP-01 requires a non-empty string of at most 64 characters.
-     *
-     * @throws IllegalArgumentException if the value is not a valid subscription id
+     * Parses a NIP-01 message, which is a JSON array.
      */
-    static String subscriptionIdFrom(Object value) {
-        if (value instanceof String id) {
-            return checkSubscriptionId(id);
+    static List<Object> messageFrom(String val) {
+        if (parse(val) instanceof List<?> list) {
+            @SuppressWarnings("unchecked")
+            List<Object> message = (List<Object>) list;
+            return message;
         }
-        throw invalidSubscriptionId();
+        throw new InvalidMessageException("Expected message to be a JSON array");
+    }
+
+    static Map<String, Object> mapFrom(String val, String description) {
+        return asJsonObject(parse(val), description);
     }
 
     /**
-     * Checks the subscription id; NIP-01 requires a non-empty string of at most 64 characters.
-     *
-     * @throws IllegalArgumentException if the subscription id is invalid
+     * Returns the message type, the first element of the message.
      */
-    static String checkSubscriptionId(String id) {
-        if (id.isEmpty() || id.length() > 64) {
-            throw invalidSubscriptionId();
+    static String messageTypeFrom(List<Object> message) {
+        if (message.isEmpty()) {
+            throw new InvalidMessageException("Missing message type");
         }
-        return id;
+        if (message.getFirst() instanceof String type) {
+            return type;
+        }
+        throw new InvalidMessageException("Expected message type to be a string");
     }
 
-    private static IllegalArgumentException invalidSubscriptionId() {
-        return new IllegalArgumentException("Expected subscription id to be a non-empty string of at most 64 characters");
+    static InvalidMessageException unknownMessageType(String type) {
+        return new InvalidMessageException("Unknown message type '%s'".formatted(abbreviate(type)));
+    }
+
+    /**
+     * Abbreviates input that is quoted in error messages, so that they stay short.
+     */
+    static String abbreviate(String value) {
+        return value.length() > 32 ? value.substring(0, 32) + "..." : value;
+    }
+
+    /**
+     * Returns the element at the given index of the message.
+     *
+     * @throws InvalidMessageException if the message has no such element
+     */
+    static Object element(List<Object> message, int index, String description) {
+        if (message.size() <= index) {
+            throw new InvalidMessageException("Missing %s".formatted(description));
+        }
+        return message.get(index);
+    }
+
+    /**
+     * Returns the string element at the given index of the message, or {@code null} if there is none.
+     */
+    static String stringElementOrNull(List<Object> message, int index) {
+        return message.size() > index && message.get(index) instanceof String value ? value : null;
+    }
+
+    /**
+     * Returns the value as lowercase hex if it is a hex string, otherwise {@code null}.
+     */
+    static String hexOrNull(Object value) {
+        if (value instanceof String hex) {
+            try {
+                return HEX.formatHex(HEX.parseHex(hex));
+            } catch (IllegalArgumentException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Returns the id of the event if it is a hex string, otherwise {@code null}.
+     */
+    static String eventIdOrNull(Object event) {
+        return event instanceof Map<?, ?> map ? hexOrNull(map.get(eventIdField.getJsonName())) : null;
+    }
+
+    /**
+     * Returns the value as string; other JSON values are not converted.
+     *
+     * @throws InvalidMessageException if the value is not a string
+     */
+    static String stringFrom(Object value, String description) {
+        if (value instanceof String string) {
+            return string;
+        }
+        throw new InvalidMessageException("Expected %s to be a string".formatted(description));
+    }
+
+    /**
+     * Returns the bytes of a hex string; its length is not checked.
+     *
+     * @throws InvalidMessageException if the value is not a hex string
+     */
+    static ByteString hexFrom(Object value, String description) {
+        if (value instanceof String hex) {
+            try {
+                return ByteString.copyFrom(HEX.parseHex(hex));
+            } catch (IllegalArgumentException e) {
+                // fall through
+            }
+        }
+        throw new InvalidMessageException("Expected %s to be a hex string".formatted(description));
     }
 
     static Map<String, Object> asJsonObject(Object value, String description) {
@@ -84,7 +176,7 @@ final class Json {
             Map<String, Object> map = (Map<String, Object>) value;
             return map;
         }
-        throw new IllegalArgumentException("Expected %s to be a JSON object".formatted(description));
+        throw new InvalidMessageException("Expected %s to be a JSON object".formatted(description));
     }
 
     static List<Object> asJsonArray(Object value, String name) {
@@ -93,7 +185,7 @@ final class Json {
             List<Object> list = (List<Object>) value;
             return list;
         }
-        throw new IllegalArgumentException("Expected property '%s' to be an array".formatted(name));
+        throw new InvalidMessageException("Expected property '%s' to be an array".formatted(name));
     }
 
     private static void assertNoTrailingContent(String val) {
@@ -105,7 +197,7 @@ final class Json {
         for (int i = end + 1; i < val.length(); i++) {
             char c = val.charAt(i);
             if (c != ' ' && c != '\t' && c != '\n' && c != '\r') {
-                throw new IllegalArgumentException("Unexpected trailing content");
+                throw new InvalidMessageException("Unexpected trailing content");
             }
         }
     }
@@ -168,49 +260,37 @@ final class Json {
         for (FieldDescriptor field : fields) {
             Object value = map.get(field.getJsonName());
             if (value == null) {
-                throw new IllegalArgumentException("Missing property '%s'".formatted(field.getJsonName()));
+                throw new InvalidMessageException("Missing property '%s'".formatted(field.getJsonName()));
             }
         }
 
-        List<List<String>> tags = tagListsFromValue(map.get(eventTagsField.getJsonName()));
+        // tags are appended to the builder's tags, unlike when reading a partial event
+        List<TagValue> tags = tagsFromList(tagListsFromValue(map.get(eventTagsField.getJsonName())));
+        List<TagValue> tagsFromProto = List.copyOf(event.getTagsList());
 
-        return event
-                .setId(ByteString.fromHex(String.valueOf(map.get(eventIdField.getJsonName()))))
-                .setPubkey(ByteString.fromHex(String.valueOf(map.get(eventPubkeyField.getJsonName()))))
-                .setCreatedAt(parseUnsignedLong(map.get(eventCreatedAtField.getJsonName()), eventCreatedAtField.getJsonName()))
-                .setKind(parseUnsignedInt(map.get(eventKindField.getJsonName()), eventKindField.getJsonName()))
-                .addAllTags(tagsFromList(tags))
-                .setContent(String.valueOf(map.get(eventContentField.getJsonName())))
-                .setSig(ByteString.fromHex(String.valueOf(map.get(eventSigField.getJsonName()))))
+        return eventFromMapPartial(map, event)
+                .clearTags()
+                .addAllTags(tagsFromProto)
+                .addAllTags(tags)
                 .build();
     }
 
     static Event.Builder eventFromMapPartial(Map<String, Object> map, Event.Builder event) {
         List<FieldDescriptor> fields = Event.getDescriptor().getFields();
         for (FieldDescriptor field : fields) {
-            Object value = map.get(field.getJsonName());
+            String name = field.getJsonName();
+            Object value = map.get(name);
             if (value != null) {
-                switch (field.getJsonName()) {
-                    case "id":
-                        event.setId(ByteString.fromHex(String.valueOf(value)));
-                        break;
-                    case "pubkey":
-                        event.setPubkey(ByteString.fromHex(String.valueOf(value)));
-                        break;
-                    case "kind":
-                        event.setKind(parseUnsignedInt(value, "kind"));
-                        break;
-                    case "created_at":
-                        event.setCreatedAt(parseUnsignedLong(value, "created_at"));
-                        break;
-                    case "content":
-                        event.setContent(String.valueOf(value));
-                        break;
-                    case "sig":
-                        event.setSig(ByteString.fromHex(String.valueOf(value)));
-                        break;
-                    default:
-                        break;
+                switch (field.getNumber()) {
+                    case Event.ID_FIELD_NUMBER -> event.setId(hexFrom(value, propertyName(name)));
+                    case Event.PUBKEY_FIELD_NUMBER -> event.setPubkey(hexFrom(value, propertyName(name)));
+                    case Event.KIND_FIELD_NUMBER -> event.setKind(parseUnsignedInt(value, name));
+                    case Event.CREATED_AT_FIELD_NUMBER -> event.setCreatedAt(parseUnsignedLong(value, name));
+                    case Event.CONTENT_FIELD_NUMBER -> event.setContent(stringFrom(value, propertyName(name)));
+                    case Event.SIG_FIELD_NUMBER -> event.setSig(hexFrom(value, propertyName(name)));
+                    default -> {
+                        // tags are handled below
+                    }
                 }
             }
         }
@@ -223,13 +303,17 @@ final class Json {
                 .addAllTags(!tags.isEmpty() ? tagsFromList(tags) : tagsFromProto);
     }
 
+    private static String propertyName(String name) {
+        return "property '%s'".formatted(name);
+    }
+
     /**
      * Validates the raw JSON value of the {@code tags} property.
      *
      * <p>A {@code null} value is treated as an empty list. Otherwise, the value must be an array
      * of non-empty arrays of strings.
      *
-     * @throws IllegalArgumentException if the value is not an array of non-empty arrays of strings
+     * @throws InvalidMessageException if the value is not an array of non-empty arrays of strings
      */
     private static List<List<String>> tagListsFromValue(Object value) {
         if (value == null) {
@@ -237,22 +321,22 @@ final class Json {
         }
         String name = eventTagsField.getJsonName();
         if (!(value instanceof List<?> tags)) {
-            throw new IllegalArgumentException("Expected property '%s' to be an array".formatted(name));
+            throw new InvalidMessageException("Expected property '%s' to be an array".formatted(name));
         }
 
         List<List<String>> result = new ArrayList<>(tags.size());
         for (int i = 0; i < tags.size(); i++) {
             if (!(tags.get(i) instanceof List<?> tag)) {
-                throw new IllegalArgumentException("Expected '%s[%d]' to be an array".formatted(name, i));
+                throw new InvalidMessageException("Expected '%s[%d]' to be an array".formatted(name, i));
             }
             if (tag.isEmpty()) {
                 // NIP-01: a tag is an array of one or more strings
-                throw new IllegalArgumentException("Expected '%s[%d]' to contain at least one string".formatted(name, i));
+                throw new InvalidMessageException("Expected '%s[%d]' to contain at least one string".formatted(name, i));
             }
             List<String> tagValues = new ArrayList<>(tag.size());
             for (int j = 0; j < tag.size(); j++) {
                 if (!(tag.get(j) instanceof String tagValue)) {
-                    throw new IllegalArgumentException("Expected '%s[%d][%d]' to be a string".formatted(name, i, j));
+                    throw new InvalidMessageException("Expected '%s[%d][%d]' to be a string".formatted(name, i, j));
                 }
                 tagValues.add(tagValue);
             }
@@ -298,35 +382,59 @@ final class Json {
     /**
      * Parses a {@code uint64} value, e.g. {@code 18446744073709551615} to {@code -1L}.
      *
-     * @throws NumberFormatException if the value is not an integer between 0 and 2^64-1, naming the property
+     * <p>The value must be a JSON number with an integral value; integral floats such as
+     * {@code 1.0} or {@code 1e3} are accepted, strings are not.
+     *
+     * @throws InvalidMessageException if the value is not an integer between 0 and 2^64-1, naming the property
      */
     static long parseUnsignedLong(Object value, String name) {
-        try {
-            return Long.parseUnsignedLong(String.valueOf(value));
-        } catch (NumberFormatException e) {
-            throw invalidUnsigned(name, "64", e);
+        BigInteger integer = integerOrNull(value);
+        if (integer == null || integer.signum() < 0 || integer.bitLength() > 64) {
+            throw invalidUnsigned(name, "64");
         }
+        return integer.longValue();
     }
 
     /**
      * Parses a {@code uint32} value, e.g. {@code 4294967295} to {@code -1}.
      *
-     * @throws NumberFormatException if the value is not an integer between 0 and 2^32-1, naming the property
+     * <p>The value must be a JSON number with an integral value; integral floats such as
+     * {@code 1.0} or {@code 1e3} are accepted, strings are not.
+     *
+     * @throws InvalidMessageException if the value is not an integer between 0 and 2^32-1, naming the property
      */
     static int parseUnsignedInt(Object value, String name) {
-        try {
-            return Integer.parseUnsignedInt(String.valueOf(value));
-        } catch (NumberFormatException e) {
-            throw invalidUnsigned(name, "32", e);
+        BigInteger integer = integerOrNull(value);
+        if (integer == null || integer.signum() < 0 || integer.bitLength() > 32) {
+            throw invalidUnsigned(name, "32");
         }
+        return integer.intValue();
     }
 
-    private static NumberFormatException invalidUnsigned(String name, String bits, NumberFormatException cause) {
-        // a NumberFormatException (an IllegalArgumentException) as before, but naming the property
-        NumberFormatException e = new NumberFormatException(
-                "Expected property '%s' to be an unsigned %s-bit integer".formatted(name, bits));
-        e.initCause(cause);
-        return e;
+    /**
+     * Returns the value of a JSON number as integer, or {@code null} if it is not a number with an
+     * integral value (or obviously out of range).
+     */
+    private static BigInteger integerOrNull(Object value) {
+        return switch (value) {
+            case Integer i -> BigInteger.valueOf(i);
+            case Long l -> BigInteger.valueOf(l);
+            case BigInteger i -> i;
+            case BigDecimal d -> {
+                BigDecimal stripped = d.stripTrailingZeros();
+                // reject fractions and more than 20 integer digits (beyond uint64) before converting,
+                // so that values like 1e1000000000 are not expanded
+                if (stripped.scale() > 0 || stripped.precision() - stripped.scale() > 20) {
+                    yield null;
+                }
+                yield stripped.toBigIntegerExact();
+            }
+            case null, default -> null;
+        };
+    }
+
+    private static InvalidMessageException invalidUnsigned(String name, String bits) {
+        return new InvalidMessageException("Expected property '%s' to be an unsigned %s-bit integer".formatted(name, bits));
     }
 
     static List<List<String>> listFromTags(List<TagValue> tags) {
@@ -340,11 +448,11 @@ final class Json {
         // always set (even if empty) and an absent or null one is left unset.
         Optional<IdList> ids = Optional.ofNullable(map.get(filterIdsField.getJsonName()))
                 .map(it -> asJsonArray(it, filterIdsField.getJsonName()))
-                .map(Json::idListFrom);
+                .map(it -> idListFrom(it, filterIdsField.getJsonName()));
 
         Optional<IdList> authors = Optional.ofNullable(map.get(filterAuthorsField.getJsonName()))
                 .map(it -> asJsonArray(it, filterAuthorsField.getJsonName()))
-                .map(Json::idListFrom);
+                .map(it -> idListFrom(it, filterAuthorsField.getJsonName()));
 
         Optional<KindList> kinds = Optional.ofNullable(map.get(filterKindsField.getJsonName()))
                 .map(it -> asJsonArray(it, filterKindsField.getJsonName()))
@@ -361,14 +469,16 @@ final class Json {
                 .filter(entry -> entry.getKey().length() > 1 && entry.getKey().startsWith("#"))
                 .filter(entry -> entry.getValue() != null)
                 .map(entry -> {
-                    List<String> tagValues = asJsonArray(entry.getValue(), entry.getKey()).stream()
-                            .map(String::valueOf)
-                            .distinct()
-                            .collect(Collectors.toList());
+                    String key = abbreviate(entry.getKey());
+                    List<Object> values = asJsonArray(entry.getValue(), key);
+                    List<String> tagValues = new ArrayList<>(values.size());
+                    for (int i = 0; i < values.size(); i++) {
+                        tagValues.add(stringFrom(values.get(i), "'%s[%d]'".formatted(key, i)));
+                    }
 
                     return TagFilter.newBuilder()
                             .setName(entry.getKey().substring(1))
-                            .addAllValues(tagValues)
+                            .addAllValues(tagValues.stream().distinct().toList())
                             .build();
                 }).distinct()
                 .toList();
@@ -384,7 +494,7 @@ final class Json {
                 .map(it -> parseUnsignedInt(it, filterLimitField.getJsonName()));
 
         Optional<String> search = Optional.ofNullable(map.get(filterSearchField.getJsonName()))
-                .map(String::valueOf);
+                .map(it -> stringFrom(it, propertyName(filterSearchField.getJsonName())));
 
         Filter.Builder filterBuilder = builder.addAllTags(tagFilters);
 
@@ -448,14 +558,12 @@ final class Json {
         return Collections.unmodifiableMap(builder);
     }
 
-    private static IdList idListFrom(List<Object> list) {
-        return IdList.newBuilder()
-                .addAllValues(list.stream()
-                        .map(String::valueOf)
-                        .distinct()
-                        .map(ByteString::fromHex)
-                        .toList())
-                .build();
+    private static IdList idListFrom(List<Object> list, String name) {
+        Set<ByteString> values = new LinkedHashSet<>(list.size());
+        for (int i = 0; i < list.size(); i++) {
+            values.add(hexFrom(list.get(i), "'%s[%d]'".formatted(name, i)));
+        }
+        return IdList.newBuilder().addAllValues(values).build();
     }
 
     private static List<String> hexListOf(IdList list) {

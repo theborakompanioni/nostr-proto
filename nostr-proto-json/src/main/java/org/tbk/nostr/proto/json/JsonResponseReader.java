@@ -4,10 +4,13 @@ import com.google.protobuf.ByteString;
 import com.google.protobuf.Descriptors;
 import org.tbk.nostr.proto.*;
 
+import java.util.List;
 import java.util.Map;
 
 /**
  * Reads NIP-01 relay messages from JSON.
+ *
+ * <p>Only the structure is checked; see {@link Nip01Validator} for the constraints of NIP-01.
  */
 final class JsonResponseReader {
 
@@ -16,126 +19,95 @@ final class JsonResponseReader {
     }
 
     static Response fromJson(String val, Response.Builder response) {
-        Object[] array = Json.arrayFrom(val);
-        if (array.length < 1) {
-            throw new IllegalArgumentException("Could not parse passed arg");
-        }
-        if (array[0] instanceof String kindVal) {
-            Response.KindCase kindCase = Response.KindCase.valueOf(kindVal);
-
-            return switch (kindCase) {
+        List<Object> message = Json.messageFrom(val);
+        String type = Json.messageTypeFrom(message);
+        try {
+            return switch (type) {
                 // ["EVENT", <subscription_id>, <event JSON as defined above>]
-                case EVENT -> {
-                    if (array.length < 3) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
-                    Map<String, Object> eventMap = Json.asJsonObject(array[2], "event");
+                case "EVENT" -> {
+                    String subscriptionId = subscriptionIdFrom(message);
+                    Map<String, Object> eventMap = Json.asJsonObject(Json.element(message, 2, "event"), "event");
                     yield response.setEvent(EventResponse.newBuilder()
                                     .setSubscriptionId(subscriptionId)
-                                    .setEvent(Json.eventFromMap(eventMap, Event.newBuilder()))
-                                    .build())
+                                    .setEvent(Json.eventFromMap(eventMap, Event.newBuilder())))
                             .build();
                 }
                 // ["OK", <event_id>, <true|false>, <message>]
-                case OK -> {
-                    if (array.length < 4) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
+                case "OK" -> {
+                    ByteString eventId = Json.hexFrom(Json.element(message, 1, "event id"), "event id");
+                    if (!(Json.element(message, 2, "OK success") instanceof Boolean success)) {
+                        throw new InvalidMessageException("Expected OK success to be a boolean");
                     }
-
-                    String eventId = String.valueOf(array[1]);
-                    if (!(array[2] instanceof Boolean success)) {
-                        throw new IllegalArgumentException("Expected OK success to be a boolean");
-                    }
-                    String message = String.valueOf(array[3]);
-
+                    String text = Json.stringFrom(Json.element(message, 3, "message"), "message");
                     yield response.setOk(OkResponse.newBuilder()
-                                    .setEventId(ByteString.fromHex(eventId))
+                                    .setEventId(eventId)
                                     .setSuccess(success)
-                                    .setMessage(message)
-                                    .setParams(paramsFrom(array, 4))
-                                    .build())
+                                    .setMessage(text)
+                                    .setParams(paramsFrom(message, 4)))
                             .build();
                 }
                 // ["EOSE", <subscription_id>]
-                case EOSE -> {
-                    if (array.length < 2) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
-                    yield response.setEose(EoseResponse.newBuilder()
-                                    .setSubscriptionId(subscriptionId)
-                                    .build())
-                            .build();
-                }
+                case "EOSE" -> response.setEose(EoseResponse.newBuilder()
+                                .setSubscriptionId(subscriptionIdFrom(message)))
+                        .build();
                 // ["CLOSED", <subscription_id>, <message>]
-                case CLOSED -> {
-                    if (array.length < 3) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
-                    String message = String.valueOf(array[2]);
+                case "CLOSED" -> {
+                    String subscriptionId = subscriptionIdFrom(message);
+                    String text = Json.stringFrom(Json.element(message, 2, "message"), "message");
                     yield response.setClosed(ClosedResponse.newBuilder()
                                     .setSubscriptionId(subscriptionId)
-                                    .setMessage(message)
-                                    .setParams(paramsFrom(array, 3))
-                                    .build())
+                                    .setMessage(text)
+                                    .setParams(paramsFrom(message, 3)))
                             .build();
                 }
                 // ["NOTICE", <message>]
-                case NOTICE -> {
-                    if (array.length < 2) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    String message = String.valueOf(array[1]);
-                    yield response.setNotice(NoticeResponse.newBuilder()
-                                    .setMessage(message)
-                                    .build())
-                            .build();
-                }
+                case "NOTICE" -> response.setNotice(NoticeResponse.newBuilder()
+                                .setMessage(Json.stringFrom(Json.element(message, 1, "message"), "message")))
+                        .build();
                 // ["COUNT", <subscription_id>, {"count": <integer>}]
-                case COUNT -> {
-                    if (array.length < 3) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
-                    Map<String, Object> countMap = Json.asJsonObject(array[2], "count result");
+                case "COUNT" -> {
+                    String subscriptionId = subscriptionIdFrom(message);
+                    Map<String, Object> countMap = Json.asJsonObject(Json.element(message, 2, "count result"), "count result");
                     yield response.setCount(CountResponse.newBuilder()
                                     .setSubscriptionId(subscriptionId)
-                                    .setResult(countFromMap(countMap, CountResult.newBuilder()))
-                                    .build())
+                                    .setResult(countFromMap(countMap, CountResult.newBuilder())))
                             .build();
                 }
-                case AUTH -> {
-                    if (array.length < 2) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    String challenge = String.valueOf(array[1]);
-                    yield response.setAuth(AuthResponse.newBuilder()
-                                    .setChallenge(challenge)
-                                    .build())
-                            .build();
-                }
-                case KIND_NOT_SET -> throw new IllegalArgumentException("Kind not set");
+                // ["AUTH", <challenge-string>]
+                case "AUTH" -> response.setAuth(AuthResponse.newBuilder()
+                                .setChallenge(Json.stringFrom(Json.element(message, 1, "challenge"), "challenge")))
+                        .build();
+                default -> throw Json.unknownMessageType(type);
             };
-        } else {
-            throw new IllegalArgumentException("Could not parse passed arg");
+        } catch (InvalidMessageException e) {
+            throw switch (type) {
+                case "EVENT" -> e.withContext(type, Json.stringElementOrNull(message, 1),
+                        message.size() > 2 ? Json.eventIdOrNull(message.get(2)) : null);
+                case "OK" -> e.withContext(type, null, message.size() > 1 ? Json.hexOrNull(message.get(1)) : null);
+                case "EOSE", "CLOSED", "COUNT" -> e.withContext(type, Json.stringElementOrNull(message, 1), null);
+                case "NOTICE", "AUTH" -> e.withContext(type, null, null);
+                default -> e;
+            };
         }
     }
 
     static ProfileMetadata fromJson(String val, ProfileMetadata.Builder metadata) {
-        return metadataFromMap(Json.mapFrom(val), metadata);
+        return metadataFromMap(Json.mapFrom(val, "profile metadata"), metadata);
+    }
+
+    private static String subscriptionIdFrom(List<Object> message) {
+        return Json.stringFrom(Json.element(message, 1, "subscription id"), "subscription id");
     }
 
     /**
      * Returns the optional {@code params} of an {@code OK} or {@code CLOSED} message, or an empty
      * string if absent. NIP-01 defines it as a stringified value; other values are converted.
      */
-    private static String paramsFrom(Object[] array, int index) {
-        if (array.length <= index || array[index] == null) {
+    private static String paramsFrom(List<Object> message, int index) {
+        if (message.size() <= index || message.get(index) == null) {
             return "";
         }
-        return String.valueOf(array[index]);
+        return String.valueOf(message.get(index));
     }
 
     private static CountResult countFromMap(Map<String, Object> map, CountResult.Builder builder) {
@@ -146,18 +118,24 @@ final class JsonResponseReader {
 
         Object count = map.get(countField.getJsonName());
         if (count == null) {
-            throw new IllegalArgumentException("Missing property '%s'".formatted(countField.getJsonName()));
+            throw new InvalidMessageException("Missing property '%s'".formatted(countField.getJsonName()));
+        }
+        builder.setCount(Json.parseUnsignedLong(count, countField.getJsonName()));
+
+        Object approximate = map.get(approximateField.getJsonName());
+        if (approximate != null) {
+            if (!(approximate instanceof Boolean value)) {
+                throw new InvalidMessageException("Expected property '%s' to be a boolean".formatted(approximateField.getJsonName()));
+            }
+            builder.setApproximate(value);
         }
 
         Object hll = map.get(hllField.getJsonName());
         if (hll != null) {
-            builder.setHll(ByteString.fromHex(String.valueOf(hll)));
+            builder.setHll(Json.hexFrom(hll, "property '%s'".formatted(hllField.getJsonName())));
         }
 
-        return builder
-                .setCount(Json.parseUnsignedLong(count, countField.getJsonName()))
-                .setApproximate(Boolean.parseBoolean(String.valueOf(map.getOrDefault(approximateField.getJsonName(), false))))
-                .build();
+        return builder.build();
     }
 
     private static ProfileMetadata metadataFromMap(Map<String, Object> map, ProfileMetadata.Builder builder) {

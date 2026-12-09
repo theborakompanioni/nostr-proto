@@ -15,6 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * NIP-01: {@code <subscription_id>} is an arbitrary, non-empty string of max length 64 chars.
+ *
+ * <p>The reader requires a string, {@link Nip01Validator} checks the length.
  */
 class JsonSubscriptionIdTest {
 
@@ -52,8 +54,9 @@ class JsonSubscriptionIdTest {
     );
 
     @Test
-    void itShouldReadValidSubscriptionIds() {
-        for (String id : List.of("a", MAX_LENGTH_ID, "😀")) {
+    void itShouldReadAndWriteAnySubscriptionId() {
+        // the reader and writer check the structure only; the length is checked by Nip01Validator
+        for (String id : List.of("a", MAX_LENGTH_ID, "😀", "", MAX_LENGTH_ID + "x")) {
             String quoted = "\"%s\"".formatted(id);
             for (String template : REQUEST_TEMPLATES) {
                 Request request = JsonReader.fromJson(template.formatted(quoted), Request.newBuilder());
@@ -63,46 +66,46 @@ class JsonSubscriptionIdTest {
                 // must not throw
                 JsonReader.fromJson(template.formatted(quoted), Response.newBuilder());
             }
+            for (Function<String, Request> request : REQUESTS) {
+                assertThat(JsonWriter.toJson(request.apply(id)).contains(quoted), is(true));
+            }
+            for (Function<String, Response> response : RESPONSES) {
+                assertThat(JsonWriter.toJson(response.apply(id)).contains(quoted), is(true));
+            }
         }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"\"\"", "\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"", "1", "true", "null", "[]", "{}"})
-    void itShouldFailToReadInvalidSubscriptionId(String id) {
+    @ValueSource(strings = {"1", "true", "null", "[]", "{}"})
+    void itShouldFailToReadNonStringSubscriptionId(String id) {
         for (String template : REQUEST_TEMPLATES) {
-            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+            InvalidMessageException e = assertThrows(InvalidMessageException.class,
                     () -> JsonReader.fromJson(template.formatted(id), Request.newBuilder()), template);
-            assertThat(e.getMessage(), is("Expected subscription id to be a non-empty string of at most 64 characters"));
+            assertThat(e.getMessage(), is("Expected subscription id to be a string"));
+            assertThat(e.getSubscriptionId().isPresent(), is(false));
         }
         for (String template : RESPONSE_TEMPLATES) {
-            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+            InvalidMessageException e = assertThrows(InvalidMessageException.class,
                     () -> JsonReader.fromJson(template.formatted(id), Response.newBuilder()), template);
-            assertThat(e.getMessage(), is("Expected subscription id to be a non-empty string of at most 64 characters"));
+            assertThat(e.getMessage(), is("Expected subscription id to be a string"));
         }
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})
-    void itShouldFailToWriteInvalidSubscriptionId(String id) {
+    void itShouldReportInvalidSubscriptionIdWhenValidating(String id) {
         for (Function<String, Request> request : REQUESTS) {
-            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                    () -> JsonWriter.toJson(request.apply(id)));
-            assertThat(e.getMessage(), is("Expected subscription id to be a non-empty string of at most 64 characters"));
-        }
-        for (Function<String, Response> response : RESPONSES) {
-            IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                    () -> JsonWriter.toJson(response.apply(id)));
-            assertThat(e.getMessage(), is("Expected subscription id to be a non-empty string of at most 64 characters"));
+            List<Nip01Validator.Violation> violations = Nip01Validator.validate(request.apply(id));
+            assertThat(violations.size(), is(1));
+            assertThat(violations.getFirst().message(), is("Expected subscription id to be 1 to 64 characters"));
+            assertThat(violations.getFirst().subscriptionId(), is(id));
         }
     }
 
     @Test
-    void itShouldWriteMaxLengthSubscriptionId() {
+    void itShouldAcceptMaxLengthSubscriptionIdWhenValidating() {
         for (Function<String, Request> request : REQUESTS) {
-            assertThat(JsonWriter.toJson(request.apply(MAX_LENGTH_ID)).contains(MAX_LENGTH_ID), is(true));
-        }
-        for (Function<String, Response> response : RESPONSES) {
-            assertThat(JsonWriter.toJson(response.apply(MAX_LENGTH_ID)).contains(MAX_LENGTH_ID), is(true));
+            assertThat(Nip01Validator.validate(request.apply(MAX_LENGTH_ID)).isEmpty(), is(true));
         }
     }
 }

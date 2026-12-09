@@ -56,7 +56,7 @@ final class JsonRequestWriter {
                 .composeString()
                 .startArray()
                 .add("CLOSE")
-                .add(Json.checkSubscriptionId(val.getId()))
+                .add(val.getId())
                 .end()
                 .finish();
     }
@@ -165,14 +165,11 @@ final class JsonRequestWriter {
     }
 
     private static String toJsonWithSubscriptionIdAndFilter(String cmd, String subscriptionId, List<Filter> filters) {
-        if (filters.isEmpty()) {
-            throw new IllegalArgumentException("Expected at least one filter");
-        }
         ArrayComposer<JSONComposer<String>> arrayComposer = json
                 .composeString()
                 .startArray()
                 .add(cmd)
-                .add(Json.checkSubscriptionId(subscriptionId));
+                .add(subscriptionId);
 
         for (Filter it : filters) {
             arrayComposer.addPOJO(Json.filterAsMap(it));

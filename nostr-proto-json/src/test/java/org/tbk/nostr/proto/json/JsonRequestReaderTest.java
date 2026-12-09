@@ -12,7 +12,6 @@ import org.tbk.nostr.util.MoreTags;
 
 import java.util.List;
 
-import tools.jackson.jr.private_.JacksonException;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -306,15 +305,18 @@ class JsonRequestReaderTest {
     }
 
     @Test
-    void itShouldReadReqRequest5Fail() {
-        assertThrows(IllegalArgumentException.class, () -> {
-            JsonRequestReader.fromJson("""
-                    [
-                      "REQ",
-                      "subscription_id"
-                    ]
-                    """, Request.newBuilder());
-        });
+    void itShouldReadReqRequestWithoutFilters() {
+        // structurally valid; whether a relay accepts it is up to the relay
+        Request request = JsonRequestReader.fromJson("""
+                [
+                  "REQ",
+                  "subscription_id"
+                ]
+                """, Request.newBuilder());
+
+        assertThat(request, is(Request.newBuilder()
+                .setReq(ReqRequest.newBuilder().setId("subscription_id"))
+                .build()));
     }
 
     @Test
@@ -420,10 +422,10 @@ class JsonRequestReaderTest {
 
     @Test
     void itShouldFailToParseMalformedJson() {
-        assertThrows(JacksonException.class, () -> JsonRequestReader.fromJson("", Request.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonRequestReader.fromJson("not json", Request.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonRequestReader.fromJson("[", Request.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonRequestReader.fromJson("{}", Request.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("", Request.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("not json", Request.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("[", Request.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("{}", Request.newBuilder()));
     }
 
     @Test
@@ -434,7 +436,7 @@ class JsonRequestReaderTest {
 
     @Test
     void itShouldFailToParseRequestWithDuplicateKeys() {
-        assertThrows(JacksonException.class, () -> JsonRequestReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("""
                 [
                   "EVENT",
                   {
@@ -449,7 +451,7 @@ class JsonRequestReaderTest {
                   }
                 ]
                 """, Request.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonRequestReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("""
                 [
                   "REQ",
                   "subscription_id",
@@ -464,22 +466,24 @@ class JsonRequestReaderTest {
     @Test
     void itShouldFailToParseRequestsWithMissingArguments() {
         assertThrows(IllegalArgumentException.class, () -> JsonRequestReader.fromJson("[\"CLOSE\"]", Request.newBuilder()));
-        assertThrows(IllegalArgumentException.class, () -> JsonRequestReader.fromJson("[\"COUNT\", \"subscription_id\"]", Request.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("[\"COUNT\"]", Request.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("[\"REQ\"]", Request.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("[\"EVENT\"]", Request.newBuilder()));
         assertThrows(IllegalArgumentException.class, () -> JsonRequestReader.fromJson("[\"AUTH\"]", Request.newBuilder()));
     }
 
     @Test
     void itShouldFailToParseFilterWithInvalidValues() {
-        assertThrows(NumberFormatException.class, () -> JsonRequestReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("""
                 ["REQ", "subscription_id", {"kinds": ["not-a-number"]}]
                 """, Request.newBuilder()));
-        assertThrows(NumberFormatException.class, () -> JsonRequestReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("""
                 ["REQ", "subscription_id", {"ids": ["not-hex"]}]
                 """, Request.newBuilder()));
-        assertThrows(NumberFormatException.class, () -> JsonRequestReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("""
                 ["REQ", "subscription_id", {"since": "not-a-number"}]
                 """, Request.newBuilder()));
-        assertThrows(NumberFormatException.class, () -> JsonRequestReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonRequestReader.fromJson("""
                 ["REQ", "subscription_id", {"limit": "not-a-number"}]
                 """, Request.newBuilder()));
     }
@@ -555,7 +559,7 @@ class JsonRequestReaderTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> JsonReader.fromJson("[]", Request.newBuilder()));
 
-        assertThat(e.getMessage(), is("Could not parse passed arg"));
+        assertThat(e.getMessage(), is("Missing message type"));
     }
 
     @Test
@@ -563,7 +567,7 @@ class JsonRequestReaderTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> JsonReader.fromJson("[\"KIND_NOT_SET\"]", Request.newBuilder()));
 
-        assertThat(e.getMessage(), is("Kind not set"));
+        assertThat(e.getMessage(), is("Unknown message type 'KIND_NOT_SET'"));
     }
 
     @Test

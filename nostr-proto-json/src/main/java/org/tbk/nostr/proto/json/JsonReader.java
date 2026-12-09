@@ -5,6 +5,8 @@ import org.tbk.nostr.proto.ProfileMetadata;
 import org.tbk.nostr.proto.Request;
 import org.tbk.nostr.proto.Response;
 
+import java.util.Map;
+
 /**
  * Reads NIP-01 messages from JSON.
  *
@@ -14,8 +16,21 @@ import org.tbk.nostr.proto.Response;
  *         """, Request.newBuilder());
  * }</pre>
  *
- * <p>Malformed JSON throws an unchecked exception from the JSON parser; trailing content after the
- * JSON value throws an {@link IllegalArgumentException}.
+ * <p>The reader checks the structure only: the JSON shape and value types must match the model,
+ * and values are not converted (e.g. tag values must be strings, numbers must be JSON numbers).
+ * Constraints of NIP-01 beyond that, such as the length of ids and subscription ids, are not
+ * checked, so messages can be read even if a relay or client would reject them. Use
+ * {@link Nip01Validator} to check them.
+ *
+ * <ul>
+ *   <li>hex values are decoded but their length is not checked ({@code "ab"} is one byte)</li>
+ *   <li>{@code REQ} and {@code COUNT} messages without filters are accepted</li>
+ *   <li>numbers may be integral floats, e.g. {@code 1.0} or {@code 1e3}, but not {@code 1.5}</li>
+ * </ul>
+ *
+ * <p>Invalid input, including {@code null}, malformed JSON and trailing content after the JSON
+ * value, throws an {@link InvalidMessageException} with a short message that is safe to send back
+ * to a client.
  *
  * @see JsonWriter
  * @see <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md">NIP-01</a>
@@ -35,7 +50,7 @@ public final class JsonReader {
      * @param val     the JSON message
      * @param request the builder to populate
      * @return the parsed request
-     * @throws IllegalArgumentException if the message is not a valid client message
+     * @throws InvalidMessageException if the message is not a structurally valid client message
      */
     public static Request fromJson(String val, Request.Builder request) {
         return JsonRequestReader.fromJson(val, request);
@@ -50,7 +65,7 @@ public final class JsonReader {
      * @param val      the JSON message
      * @param response the builder to populate
      * @return the parsed response
-     * @throws IllegalArgumentException if the message is not a valid relay message
+     * @throws InvalidMessageException if the message is not a structurally valid relay message
      */
     public static Response fromJson(String val, Response.Builder response) {
         return JsonResponseReader.fromJson(val, response);
@@ -65,6 +80,7 @@ public final class JsonReader {
      * @param val      the JSON object
      * @param metadata the builder to populate
      * @return the parsed metadata
+     * @throws InvalidMessageException if the value is not a JSON object
      */
     public static ProfileMetadata fromJson(String val, ProfileMetadata.Builder metadata) {
         return JsonResponseReader.fromJson(val, metadata);
@@ -81,10 +97,15 @@ public final class JsonReader {
      * @param val   the JSON event
      * @param event the builder to populate
      * @return the parsed event
-     * @throws IllegalArgumentException if a required property is missing or has an invalid value
+     * @throws InvalidMessageException if a required property is missing or has an invalid value
      */
     public static Event fromJson(String val, Event.Builder event) {
-        return Json.eventFromMap(Json.mapFrom(val), event);
+        Map<String, Object> map = Json.mapFrom(val, "event");
+        try {
+            return Json.eventFromMap(map, event);
+        } catch (InvalidMessageException e) {
+            throw e.withContext(null, null, Json.eventIdOrNull(map));
+        }
     }
 
     /**
@@ -97,9 +118,9 @@ public final class JsonReader {
      * @param val   the JSON event
      * @param event the builder to populate
      * @return the given builder
-     * @throws IllegalArgumentException if a property has an invalid value
+     * @throws InvalidMessageException if a property has an invalid value
      */
     public static Event.Builder fromJsonPartial(String val, Event.Builder event) {
-        return Json.eventFromMapPartial(Json.mapFrom(val), event);
+        return Json.eventFromMapPartial(Json.mapFrom(val, "event"), event);
     }
 }

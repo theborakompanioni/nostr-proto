@@ -6,7 +6,6 @@ import org.tbk.nostr.proto.*;
 
 import java.net.URI;
 
-import tools.jackson.jr.private_.JacksonException;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
@@ -397,9 +396,9 @@ class JsonResponseReaderTest {
 
     @Test
     void itShouldFailToParseMalformedJson() {
-        assertThrows(JacksonException.class, () -> JsonResponseReader.fromJson("", Response.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonResponseReader.fromJson("not json", Response.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonResponseReader.fromJson("{", Response.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonResponseReader.fromJson("", Response.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonResponseReader.fromJson("not json", Response.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonResponseReader.fromJson("{", Response.newBuilder()));
     }
 
     @Test
@@ -410,7 +409,7 @@ class JsonResponseReaderTest {
 
     @Test
     void itShouldFailToParseResponseWithDuplicateKeys() {
-        assertThrows(JacksonException.class, () -> JsonResponseReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonResponseReader.fromJson("""
                 [
                   "EVENT",
                   "subscription_id",
@@ -426,7 +425,7 @@ class JsonResponseReaderTest {
                   }
                 ]
                 """, Response.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonResponseReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonResponseReader.fromJson("""
                 ["COUNT", "subscription_id", {"count": 1, "count": 2}]
                 """, Response.newBuilder()));
     }
@@ -444,7 +443,7 @@ class JsonResponseReaderTest {
 
     @Test
     void itShouldFailToParseOkResponseWithInvalidEventId() {
-        assertThrows(NumberFormatException.class, () -> JsonResponseReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonResponseReader.fromJson("""
                 ["OK", "not-hex", true, ""]
                 """, Response.newBuilder()));
     }
@@ -460,7 +459,7 @@ class JsonResponseReaderTest {
 
     @Test
     void itShouldFailToParseCountResponseWithInvalidResult() {
-        assertThrows(NumberFormatException.class, () -> JsonResponseReader.fromJson("""
+        assertThrows(InvalidMessageException.class, () -> JsonResponseReader.fromJson("""
                 ["COUNT", "subscription_id", {"count": "not-a-number"}]
                 """, Response.newBuilder()));
     }
@@ -550,7 +549,7 @@ class JsonResponseReaderTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> JsonReader.fromJson("[]", Response.newBuilder()));
 
-        assertThat(e.getMessage(), is("Could not parse passed arg"));
+        assertThat(e.getMessage(), is("Missing message type"));
     }
 
     @Test
@@ -558,7 +557,7 @@ class JsonResponseReaderTest {
         IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
                 () -> JsonReader.fromJson("[\"KIND_NOT_SET\"]", Response.newBuilder()));
 
-        assertThat(e.getMessage(), is("Kind not set"));
+        assertThat(e.getMessage(), is("Unknown message type 'KIND_NOT_SET'"));
     }
 
     @Test

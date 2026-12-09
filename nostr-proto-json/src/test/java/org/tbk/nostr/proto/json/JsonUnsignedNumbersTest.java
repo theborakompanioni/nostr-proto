@@ -58,7 +58,7 @@ class JsonUnsignedNumbersTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"-1", "18446744073709551616", "1.5", "1e3", "true", "[]"})
+    @ValueSource(strings = {"-1", "18446744073709551616", "1.5", "1e-3", "\"1\"", "true", "[]"})
     void itShouldFailToReadInvalidCreatedAt(String createdAt) {
         String json = EVENT_JSON_TEMPLATE.formatted(createdAt, "1");
 

@@ -13,6 +13,10 @@ import static org.tbk.nostr.proto.json.Json.json;
  *
  * <p>Output is compact and deterministic; event properties follow NIP-01 order.
  *
+ * <p>Writing is permissive: anything the model can hold is written as-is, including messages that
+ * violate NIP-01 (e.g. an empty subscription id or a {@code REQ} without filters), which is useful
+ * for testing relays. Use {@link Nip01Validator} to check messages before sending them.
+ *
  * <pre>{@code
  * String json = JsonWriter.toJson(Response.newBuilder()
  *         .setNotice(NoticeResponse.newBuilder().setMessage("hello"))
@@ -37,7 +41,7 @@ public final class JsonWriter {
      *
      * @param val the message to write
      * @return the JSON message
-     * @throws IllegalArgumentException if no message kind is set or the subscription id is invalid
+     * @throws IllegalArgumentException if no message kind is set
      */
     public static String toJson(Response val) {
         return JsonResponseWriter.toJson(val);
@@ -51,8 +55,7 @@ public final class JsonWriter {
      *
      * @param val the message to write
      * @return the JSON message
-     * @throws IllegalArgumentException if no message kind is set, the subscription id is invalid
-     *                                  or a {@code REQ}/{@code COUNT} has no filter
+     * @throws IllegalArgumentException if no message kind is set
      */
     public static String toJson(Request val) {
         return JsonRequestWriter.toJson(val);

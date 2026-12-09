@@ -37,7 +37,7 @@ final class JsonResponseWriter {
                 .composeString()
                 .startArray()
                 .add("EVENT")
-                .add(Json.checkSubscriptionId(val.getSubscriptionId()))
+                .add(val.getSubscriptionId())
                 .addPOJO(Json.eventAsMap(val.getEvent()))
                 .end()
                 .finish();
@@ -58,11 +58,11 @@ final class JsonResponseWriter {
     }
 
     private static String toJson(EoseResponse val) {
-        return Json.toJsonArray(json, "EOSE", Json.checkSubscriptionId(val.getSubscriptionId()));
+        return Json.toJsonArray(json, "EOSE", val.getSubscriptionId());
     }
 
     private static String toJson(ClosedResponse val) {
-        String subscriptionId = Json.checkSubscriptionId(val.getSubscriptionId());
+        String subscriptionId = val.getSubscriptionId();
         return val.getParams().isEmpty()
                 ? Json.toJsonArray(json, "CLOSED", subscriptionId, val.getMessage())
                 : Json.toJsonArray(json, "CLOSED", subscriptionId, val.getMessage(), val.getParams());
@@ -82,7 +82,7 @@ final class JsonResponseWriter {
                 .composeString()
                 .startArray()
                 .add("COUNT")
-                .add(Json.checkSubscriptionId(val.getSubscriptionId()))
+                .add(val.getSubscriptionId())
                 .startObject()
                 .putObject(countField.getJsonName(), Json.unsignedNumber(val.getResult().getCount()))
                 .put(approximateField.getJsonName(), val.getResult().getApproximate());

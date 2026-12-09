@@ -5,7 +5,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tbk.nostr.proto.Birthday;
 import org.tbk.nostr.proto.ProfileMetadata;
-import tools.jackson.jr.private_.JacksonException;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
@@ -84,14 +83,14 @@ class JsonReaderProfileMetadataTest {
 
     @Test
     void itShouldFailOnMalformedJson() {
-        assertThrows(JacksonException.class, () -> JsonReader.fromJson("not json", ProfileMetadata.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonReader.fromJson("{ \"name\" : ", ProfileMetadata.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson("not json", ProfileMetadata.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson("{ \"name\" : ", ProfileMetadata.newBuilder()));
     }
 
     @Test
     void itShouldFailOnNonObjectJson() {
-        assertThrows(JacksonException.class, () -> JsonReader.fromJson("[ ]", ProfileMetadata.newBuilder()));
-        assertThrows(JacksonException.class, () -> JsonReader.fromJson("\"name\"", ProfileMetadata.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson("[ ]", ProfileMetadata.newBuilder()));
+        assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson("\"name\"", ProfileMetadata.newBuilder()));
     }
 
     @Test

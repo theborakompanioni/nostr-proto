@@ -1,0 +1,335 @@
+package org.tbk.nostr.proto.json;
+
+import com.google.protobuf.ByteString;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.tbk.nostr.proto.*;
+
+import java.util.Optional;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.is;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+/**
+ * The reader checks the structure only: shapes and value types must match the model without
+ * conversion; NIP-01 constraints such as lengths are left to {@link Nip01Validator}.
+ */
+class JsonReaderStructureTest {
+
+    private static final String EVENT_ID = "40a1d1223bc059a54185c097b4f6f352cf24e27a483fd60d39e635883a09091e";
+
+    private static String event(String id, String tags) {
+        return """
+                {"id":%s,"pubkey":"00","created_at":1,"kind":1,"tags":%s,"content":"","sig":"00"}""".formatted(id, tags);
+    }
+
+    private static InvalidMessageException readRequestFailing(String json) {
+        return assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson(json, Request.newBuilder()), json);
+    }
+
+    private static InvalidMessageException readResponseFailing(String json) {
+        return assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson(json, Response.newBuilder()), json);
+    }
+
+    // --- value types, no coercion
+
+    @Test
+    void itShouldFailToReadNonStringTagValueOfEvent() {
+        InvalidMessageException e = readRequestFailing("[\"EVENT\",%s]".formatted(event("\"" + EVENT_ID + "\"", "[[\"e\",1,null]]")));
+
+        assertThat(e.getMessage(), is("Expected 'tags[0][1]' to be a string"));
+        assertThat(e.getType(), is(Optional.of("EVENT")));
+        assertThat(e.getEventId(), is(Optional.of(EVENT_ID)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[1,null]", "[null]", "[\"a\",1]", "[true]", "[{}]"})
+    void itShouldFailToReadNonStringTagFilterValues(String values) {
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"#e\":%s}]".formatted(values));
+
+        assertThat(e.getMessage().startsWith("Expected '#e["), is(true));
+        assertThat(e.getMessage().endsWith("]' to be a string"), is(true));
+        assertThat(e.getType(), is(Optional.of("REQ")));
+        assertThat(e.getSubscriptionId(), is(Optional.of("sub")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"5", "true", "[]", "{}"})
+    void itShouldFailToReadNonStringSearch(String search) {
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"search\":%s}]".formatted(search));
+
+        assertThat(e.getMessage(), is("Expected property 'search' to be a string"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"1\"", "true", "null"})
+    void itShouldFailToReadNonNumberKinds(String kind) {
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"kinds\":[%s]}]".formatted(kind));
+
+        assertThat(e.getMessage(), is("Expected property 'kinds' to be an unsigned 32-bit integer"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "true", "null", "[]"})
+    void itShouldFailToReadNonStringEventProperties(String value) {
+        for (String property : new String[]{"id", "pubkey", "content", "sig"}) {
+            String json = event("\"00\"", "[]").replace("\"%s\":".formatted(property), "\"%s\":%s,\"ignored\":".formatted(property, value));
+            InvalidMessageException e = assertThrows(InvalidMessageException.class,
+                    () -> JsonReader.fromJson(json, Event.newBuilder()), json);
+
+            if (value.equals("null")) {
+                assertThat(e.getMessage(), is("Missing property '%s'".formatted(property)));
+            } else {
+                assertThat(e.getMessage().startsWith("Expected property '%s' to be a".formatted(property)), is(true));
+            }
+        }
+    }
+
+    @Test
+    void itShouldFailToReadNonStringMessages() {
+        assertThat(readResponseFailing("[\"NOTICE\",1]").getMessage(), is("Expected message to be a string"));
+        assertThat(readResponseFailing("[\"CLOSED\",\"sub\",null]").getMessage(), is("Expected message to be a string"));
+        assertThat(readResponseFailing("[\"OK\",\"%s\",true,1]".formatted(EVENT_ID)).getMessage(), is("Expected message to be a string"));
+        assertThat(readResponseFailing("[\"AUTH\",{}]").getMessage(), is("Expected challenge to be a string"));
+    }
+
+    @Test
+    void itShouldFailToReadNonBooleanApproximate() {
+        InvalidMessageException e = readResponseFailing("[\"COUNT\",\"sub\",{\"count\":1,\"approximate\":\"true\"}]");
+
+        assertThat(e.getMessage(), is("Expected property 'approximate' to be a boolean"));
+        assertThat(e.getSubscriptionId(), is(Optional.of("sub")));
+    }
+
+    // --- hex: decoded, length not checked
+
+    @Test
+    void itShouldReadHexOfAnyLength() {
+        Request request = JsonReader.fromJson("[\"REQ\",\"sub\",{\"ids\":[\"ab\",\"\"],\"authors\":[\"AB\"]}]", Request.newBuilder());
+
+        Filter filter = request.getReq().getFilters(0);
+        assertThat(filter.getIds().getValuesList(), is(java.util.List.of(ByteString.fromHex("ab"), ByteString.EMPTY)));
+        assertThat(filter.getAuthors().getValues(0), is(ByteString.fromHex("ab")));
+
+        Event event = JsonReader.fromJson(event("\"ab\"", "[]"), Event.newBuilder());
+        assertThat(event.getId(), is(ByteString.fromHex("ab")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"xyz", "abc", "0x00", " ab"})
+    void itShouldFailToReadInvalidHex(String hex) {
+        InvalidMessageException ids = readRequestFailing("[\"REQ\",\"sub\",{\"ids\":[\"%s\"]}]".formatted(hex));
+        assertThat(ids.getMessage(), is("Expected 'ids[0]' to be a hex string"));
+
+        InvalidMessageException id = assertThrows(InvalidMessageException.class,
+                () -> JsonReader.fromJson(event("\"%s\"".formatted(hex), "[]"), Event.newBuilder()));
+        assertThat(id.getMessage(), is("Expected property 'id' to be a hex string"));
+        assertThat(id.getEventId(), is(Optional.empty()));
+
+        InvalidMessageException ok = readResponseFailing("[\"OK\",\"%s\",true,\"\"]".formatted(hex));
+        assertThat(ok.getMessage(), is("Expected event id to be a hex string"));
+        assertThat(ok.getEventId(), is(Optional.empty()));
+    }
+
+    // --- REQ and COUNT without filters
+
+    @Test
+    void itShouldReadReqAndCountWithoutFilters() {
+        assertThat(JsonReader.fromJson("[\"REQ\",\"s\"]", Request.newBuilder()), is(Request.newBuilder()
+                .setReq(ReqRequest.newBuilder().setId("s"))
+                .build()));
+        assertThat(JsonReader.fromJson("[\"COUNT\",\"s\"]", Request.newBuilder()), is(Request.newBuilder()
+                .setCount(CountRequest.newBuilder().setId("s"))
+                .build()));
+    }
+
+    // --- integral floats
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.0", "1e3", "1E3", "1.000e3", "10e-1", "0.0", "-0.0", "1000"})
+    void itShouldReadIntegralFloats(String number) {
+        long expected = new java.math.BigDecimal(number).longValueExact();
+        String filter = "{\"kinds\":[%1$s],\"since\":%1$s,\"until\":%1$s,\"limit\":%1$s}".formatted(number);
+
+        Filter parsed = JsonReader.fromJson("[\"REQ\",\"sub\",%s]".formatted(filter), Request.newBuilder()).getReq().getFilters(0);
+
+        assertThat(parsed, is(Filter.newBuilder()
+                .setKinds(KindList.newBuilder().addValues((int) expected))
+                .setSince(expected)
+                .setUntil(expected)
+                .setLimit((int) expected)
+                .build()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.5", "10.0000000000000001", "1e-3", "-1.0", "1e1000000000", "1e-1000000000", "1.8446744073709551616e19"})
+    void itShouldFailToReadNonIntegralOrOutOfRangeFloats(String number) {
+        for (String property : new String[]{"since", "until", "limit"}) {
+            InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":%s}]".formatted(property, number));
+            assertThat(e.getMessage().startsWith("Expected property '%s' to be an unsigned".formatted(property)), is(true));
+        }
+        InvalidMessageException kinds = readRequestFailing("[\"REQ\",\"sub\",{\"kinds\":[%s]}]".formatted(number));
+        assertThat(kinds.getMessage(), is("Expected property 'kinds' to be an unsigned 32-bit integer"));
+    }
+
+    @Test
+    void itShouldFailToReadIntegralFloatsOutOfUnsigned32BitRange() {
+        assertThat(readRequestFailing("[\"REQ\",\"sub\",{\"limit\":4294967296.0}]").getMessage(),
+                is("Expected property 'limit' to be an unsigned 32-bit integer"));
+        assertThat(readRequestFailing("[\"REQ\",\"sub\",{\"kinds\":[4.294967296e9]}]").getMessage(),
+                is("Expected property 'kinds' to be an unsigned 32-bit integer"));
+    }
+
+    @Test
+    void itShouldReadIntegralFloatsAsUnsigned64BitValues() {
+        Filter filter = JsonReader.fromJson("[\"REQ\",\"sub\",{\"since\":1.8446744073709551615e19}]", Request.newBuilder())
+                .getReq().getFilters(0);
+        assertThat(filter.getSince(), is(-1L));
+
+        readRequestFailing("[\"REQ\",\"sub\",{\"since\":1.8446744073709551616e19}]");
+    }
+
+    // --- errors
+
+    @ParameterizedTest
+    @ValueSource(strings = {"NEG-OPEN", "req", "Event", "KIND_NOT_SET", ""})
+    void itShouldFailToReadUnknownMessageType(String type) {
+        String json = "[\"%s\",\"sub\"]".formatted(type);
+
+        InvalidMessageException request = readRequestFailing(json);
+        assertThat(request.getMessage(), is("Unknown message type '%s'".formatted(type)));
+        assertThat(request.getType(), is(Optional.empty()));
+        assertThat(request.getSubscriptionId(), is(Optional.empty()));
+
+        InvalidMessageException response = readResponseFailing(json);
+        assertThat(response.getMessage(), is("Unknown message type '%s'".formatted(type)));
+    }
+
+    @Test
+    void itShouldAbbreviateLongUnknownMessageType() {
+        InvalidMessageException e = readRequestFailing("[\"%s\"]".formatted("X".repeat(1000)));
+
+        assertThat(e.getMessage(), is("Unknown message type '%s...'".formatted("X".repeat(32))));
+    }
+
+    @Test
+    void itShouldReportResponseTypesAsUnknownRequestTypesAndViceVersa() {
+        assertThat(readRequestFailing("[\"NOTICE\",\"hello\"]").getMessage(), is("Unknown message type 'NOTICE'"));
+        assertThat(readResponseFailing("[\"REQ\",\"sub\"]").getMessage(), is("Unknown message type 'REQ'"));
+    }
+
+    @Test
+    void itShouldFailCleanlyOnNullInput() {
+        assertThat(readRequestFailing(null).getMessage(), is("Expected a JSON value"));
+        assertThat(readResponseFailing(null).getMessage(), is("Expected a JSON value"));
+        assertThat(assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson(null, Event.newBuilder())).getMessage(),
+                is("Expected a JSON value"));
+        assertThat(assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson(null, ProfileMetadata.newBuilder())).getMessage(),
+                is("Expected a JSON value"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "{}", "\"REQ\"", "1", "true"})
+    void itShouldFailCleanlyOnNonArrayInput(String json) {
+        assertThat(readRequestFailing(json).getMessage(), is("Expected message to be a JSON array"));
+        assertThat(readResponseFailing(json).getMessage(), is("Expected message to be a JSON array"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "[]", "\"x\"", "1"})
+    void itShouldFailCleanlyOnNonObjectEvent(String json) {
+        InvalidMessageException e = assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson(json, Event.newBuilder()));
+        assertThat(e.getMessage(), is("Expected event to be a JSON object"));
+
+        InvalidMessageException partial = assertThrows(InvalidMessageException.class, () -> JsonReader.fromJsonPartial(json, Event.newBuilder()));
+        assertThat(partial.getMessage(), is("Expected event to be a JSON object"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", " ", "not json", "[", "[\"REQ\",", "{\"a\":1,\"a\":2}"})
+    void itShouldFailCleanlyOnInvalidJson(String json) {
+        InvalidMessageException e = readRequestFailing(json);
+
+        assertThat(e.getMessage(), is("Invalid JSON"));
+    }
+
+    @Test
+    void itShouldFailToReadMessageWithNonStringType() {
+        assertThat(readRequestFailing("[1]").getMessage(), is("Expected message type to be a string"));
+        assertThat(readRequestFailing("[null]").getMessage(), is("Expected message type to be a string"));
+        assertThat(readRequestFailing("[]").getMessage(), is("Missing message type"));
+    }
+
+    @Test
+    void itShouldReportMissingElements() {
+        assertThat(readRequestFailing("[\"EVENT\"]").getMessage(), is("Missing event"));
+        assertThat(readRequestFailing("[\"REQ\"]").getMessage(), is("Missing subscription id"));
+        assertThat(readRequestFailing("[\"CLOSE\"]").getMessage(), is("Missing subscription id"));
+        assertThat(readResponseFailing("[\"OK\",\"%s\"]".formatted(EVENT_ID)).getMessage(), is("Missing OK success"));
+        assertThat(readResponseFailing("[\"OK\",\"%s\",true]".formatted(EVENT_ID)).getMessage(), is("Missing message"));
+        assertThat(readResponseFailing("[\"EVENT\",\"sub\"]").getMessage(), is("Missing event"));
+        assertThat(readResponseFailing("[\"COUNT\",\"sub\"]").getMessage(), is("Missing count result"));
+        assertThat(readResponseFailing("[\"AUTH\"]").getMessage(), is("Missing challenge"));
+    }
+
+    @Test
+    void itShouldCarryContextOfRequests() {
+        InvalidMessageException req = readRequestFailing("[\"REQ\",\"sub\",{\"kinds\":[\"1\"]}]");
+        assertThat(req.getType(), is(Optional.of("REQ")));
+        assertThat(req.getSubscriptionId(), is(Optional.of("sub")));
+        assertThat(req.getEventId(), is(Optional.empty()));
+
+        InvalidMessageException count = readRequestFailing("[\"COUNT\",\"sub\",1]");
+        assertThat(count.getMessage(), is("Expected filter to be a JSON object"));
+        assertThat(count.getType(), is(Optional.of("COUNT")));
+        assertThat(count.getSubscriptionId(), is(Optional.of("sub")));
+
+        InvalidMessageException close = readRequestFailing("[\"CLOSE\",1]");
+        assertThat(close.getType(), is(Optional.of("CLOSE")));
+        assertThat(close.getSubscriptionId(), is(Optional.empty()));
+
+        InvalidMessageException auth = readRequestFailing("[\"AUTH\",%s]".formatted(event("\"" + EVENT_ID.toUpperCase() + "\"", "[[]]")));
+        assertThat(auth.getMessage(), is("Expected 'tags[0]' to contain at least one string"));
+        assertThat(auth.getType(), is(Optional.of("AUTH")));
+        assertThat(auth.getEventId(), is(Optional.of(EVENT_ID)));
+    }
+
+    @Test
+    void itShouldCarryContextOfResponses() {
+        InvalidMessageException event = readResponseFailing("[\"EVENT\",\"sub\",%s]".formatted(event("\"" + EVENT_ID + "\"", "1")));
+        assertThat(event.getMessage(), is("Expected property 'tags' to be an array"));
+        assertThat(event.getType(), is(Optional.of("EVENT")));
+        assertThat(event.getSubscriptionId(), is(Optional.of("sub")));
+        assertThat(event.getEventId(), is(Optional.of(EVENT_ID)));
+
+        InvalidMessageException ok = readResponseFailing("[\"OK\",\"%s\",\"true\",\"\"]".formatted(EVENT_ID));
+        assertThat(ok.getType(), is(Optional.of("OK")));
+        assertThat(ok.getEventId(), is(Optional.of(EVENT_ID)));
+
+        InvalidMessageException eose = readResponseFailing("[\"EOSE\",null]");
+        assertThat(eose.getType(), is(Optional.of("EOSE")));
+        assertThat(eose.getSubscriptionId(), is(Optional.empty()));
+
+        InvalidMessageException notice = readResponseFailing("[\"NOTICE\"]");
+        assertThat(notice.getType(), is(Optional.of("NOTICE")));
+    }
+
+    @Test
+    void itShouldCarryEventIdWhenReadingEvent() {
+        InvalidMessageException e = assertThrows(InvalidMessageException.class,
+                () -> JsonReader.fromJson(event("\"" + EVENT_ID + "\"", "[[1]]"), Event.newBuilder()));
+
+        assertThat(e.getType(), is(Optional.empty()));
+        assertThat(e.getEventId(), is(Optional.of(EVENT_ID)));
+    }
+
+    @Test
+    void itShouldBeAnIllegalArgumentException() {
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
+                () -> JsonReader.fromJson("[\"NEG-OPEN\"]", Request.newBuilder()));
+
+        assertThat(e instanceof InvalidMessageException, is(true));
+    }
+}

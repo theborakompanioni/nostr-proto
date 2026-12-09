@@ -628,24 +628,19 @@ class JsonRequestWriterTest {
     }
 
     @Test
-    void itShouldFailToWriteReqRequestWithoutFilters() {
-        // the reader rejects ["REQ", <subscription_id>] as well
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> JsonWriter.toJson(Request.newBuilder()
-                        .setReq(ReqRequest.newBuilder().setId("subscription_id"))
-                        .build()));
+    void itShouldWriteReqAndCountRequestsWithoutFilters() {
+        // writing is permissive, e.g. to test how a relay handles such messages
+        String req = JsonWriter.toJson(Request.newBuilder()
+                .setReq(ReqRequest.newBuilder().setId("subscription_id"))
+                .build());
+        String count = JsonWriter.toJson(Request.newBuilder()
+                .setCount(CountRequest.newBuilder().setId("subscription_id"))
+                .build());
 
-        assertThat(e.getMessage(), is("Expected at least one filter"));
-    }
-
-    @Test
-    void itShouldFailToWriteCountRequestWithoutFilters() {
-        IllegalArgumentException e = assertThrows(IllegalArgumentException.class,
-                () -> JsonWriter.toJson(Request.newBuilder()
-                        .setCount(CountRequest.newBuilder().setId("subscription_id"))
-                        .build()));
-
-        assertThat(e.getMessage(), is("Expected at least one filter"));
+        assertThat(req, is("[\"REQ\",\"subscription_id\"]"));
+        assertThat(count, is("[\"COUNT\",\"subscription_id\"]"));
+        assertThat(JsonWriter.toJson(JsonReader.fromJson(req, Request.newBuilder())), is(req));
+        assertThat(JsonWriter.toJson(JsonReader.fromJson(count, Request.newBuilder())), is(count));
     }
 
     @Test

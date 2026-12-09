@@ -4,10 +4,11 @@ import org.tbk.nostr.proto.*;
 
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Stream;
 
 /**
  * Reads NIP-01 client messages from JSON.
+ *
+ * <p>Only the structure is checked; see {@link Nip01Validator} for the constraints of NIP-01.
  */
 final class JsonRequestReader {
 
@@ -16,84 +17,58 @@ final class JsonRequestReader {
     }
 
     static Request fromJson(String val, Request.Builder request) {
-        Object[] array = Json.arrayFrom(val);
-        if (array.length < 1) {
-            throw new IllegalArgumentException("Could not parse passed arg");
-        }
-        if (array[0] instanceof String kindVal) {
-            Request.KindCase kindCase = Request.KindCase.valueOf(kindVal);
-
-            return switch (kindCase) {
+        List<Object> message = Json.messageFrom(val);
+        String type = Json.messageTypeFrom(message);
+        try {
+            return switch (type) {
                 // ["EVENT", <event JSON as defined above>]
-                case EVENT -> {
-                    if (array.length < 2) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    Map<String, Object> eventMap = Json.asJsonObject(array[1], "event");
-                    yield request.setEvent(EventRequest.newBuilder()
-                                    .setEvent(Json.eventFromMap(eventMap, Event.newBuilder()))
-                                    .build())
-                            .build();
-                }
+                case "EVENT" -> request.setEvent(EventRequest.newBuilder()
+                                .setEvent(eventFrom(message)))
+                        .build();
                 // ["REQ", <subscription_id>, <filters1>, <filters2>, ...]
-                case REQ -> {
-                    if (array.length < 3) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-
-                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
-
-                    yield request.setReq(ReqRequest.newBuilder()
-                                    .setId(subscriptionId)
-                                    .addAllFilters(filtersFromArray(array))
-                                    .build())
-                            .build();
-                }
+                case "REQ" -> request.setReq(ReqRequest.newBuilder()
+                                .setId(subscriptionIdFrom(message))
+                                .addAllFilters(filtersFrom(message)))
+                        .build();
                 // ["CLOSE", <subscription_id>]
-                case CLOSE -> {
-                    if (array.length < 2) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
-
-                    yield request.setClose(CloseRequest.newBuilder()
-                                    .setId(subscriptionId)
-                                    .build())
-                            .build();
-                }
+                case "CLOSE" -> request.setClose(CloseRequest.newBuilder()
+                                .setId(subscriptionIdFrom(message)))
+                        .build();
                 // ["COUNT", <subscription_id>, <filters1>, <filters2>, ...]
-                case COUNT -> {
-                    if (array.length < 3) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-                    String subscriptionId = Json.subscriptionIdFrom(array[1]);
-
-                    yield request.setCount(CountRequest.newBuilder()
-                                    .setId(subscriptionId)
-                                    .addAllFilters(filtersFromArray(array))
-                                    .build())
-                            .build();
-                }
-                case AUTH -> {
-                    if (array.length < 2) {
-                        throw new IllegalArgumentException("Could not parse passed arg");
-                    }
-
-                    Map<String, Object> eventMap = Json.asJsonObject(array[1], "event");
-                    yield request.setAuth(AuthRequest.newBuilder()
-                                    .setEvent(Json.eventFromMap(eventMap, Event.newBuilder()))
-                                    .build())
-                            .build();
-                }
-                case KIND_NOT_SET -> throw new IllegalArgumentException("Kind not set");
+                case "COUNT" -> request.setCount(CountRequest.newBuilder()
+                                .setId(subscriptionIdFrom(message))
+                                .addAllFilters(filtersFrom(message)))
+                        .build();
+                // ["AUTH", <signed event JSON>]
+                case "AUTH" -> request.setAuth(AuthRequest.newBuilder()
+                                .setEvent(eventFrom(message)))
+                        .build();
+                default -> throw Json.unknownMessageType(type);
             };
-        } else {
-            throw new IllegalArgumentException("Could not parse passed arg");
+        } catch (InvalidMessageException e) {
+            throw switch (type) {
+                case "EVENT", "AUTH" -> e.withContext(type, null,
+                        message.size() > 1 ? Json.eventIdOrNull(message.get(1)) : null);
+                case "REQ", "CLOSE", "COUNT" -> e.withContext(type, Json.stringElementOrNull(message, 1), null);
+                default -> e;
+            };
         }
     }
 
-    private static List<Filter> filtersFromArray(Object[] array) {
-        return Stream.of(array).skip(2)
+    private static Event eventFrom(List<Object> message) {
+        Map<String, Object> eventMap = Json.asJsonObject(Json.element(message, 1, "event"), "event");
+        return Json.eventFromMap(eventMap, Event.newBuilder());
+    }
+
+    private static String subscriptionIdFrom(List<Object> message) {
+        return Json.stringFrom(Json.element(message, 1, "subscription id"), "subscription id");
+    }
+
+    /**
+     * Returns the filters of a {@code REQ} or {@code COUNT} message; there may be none.
+     */
+    private static List<Filter> filtersFrom(List<Object> message) {
+        return message.stream().skip(2)
                 .map(it -> Json.asJsonObject(it, "filter"))
                 .distinct()
                 .map(it -> Json.filterFromMap(it, Filter.newBuilder()))
