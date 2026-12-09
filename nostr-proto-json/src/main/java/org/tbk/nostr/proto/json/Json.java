@@ -120,6 +120,36 @@ final class Json {
     }
 
     /**
+     * Escapes lone surrogates of written JSON (e.g. {@code \ud800}), as they cannot be encoded in
+     * UTF-8 and would be replaced with {@code ?} when sent, which changes the content and thus the
+     * id of events; valid surrogate pairs are kept. Lone surrogates can only occur within strings,
+     * so the result is the same JSON value.
+     */
+    static String escapeLoneSurrogates(String json) {
+        StringBuilder sb = null;
+        for (int i = 0; i < json.length(); i++) {
+            char c = json.charAt(i);
+            if (!Character.isSurrogate(c)) {
+                if (sb != null) {
+                    sb.append(c);
+                }
+            } else if (Character.isHighSurrogate(c) && i + 1 < json.length() && Character.isLowSurrogate(json.charAt(i + 1))) {
+                if (sb != null) {
+                    sb.append(c).append(json.charAt(i + 1));
+                }
+                i++;
+            } else {
+                if (sb == null) {
+                    // copy lazily, so that output without lone surrogates is returned as is
+                    sb = new StringBuilder(json.length() + 16).append(json, 0, i);
+                }
+                sb.append("\\u").append(HexFormat.of().toHexDigits(c));
+            }
+        }
+        return sb != null ? sb.toString() : json;
+    }
+
+    /**
      * Abbreviates input that is quoted in error messages, so that they stay short, and replaces
      * control characters (e.g. newlines), so that they cannot break log lines.
      */

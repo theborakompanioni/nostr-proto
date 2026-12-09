@@ -324,4 +324,15 @@ class NostrModuleTest {
 
         assertThat(requests.stream().map(it -> it.getClose().getId()).toList()).containsExactly("a", "b");
     }
+
+    @Test
+    void itShouldEscapeLoneSurrogatesWhenSerializing() throws IOException {
+        Event event = Event.newBuilder().setContent("a" + (char) 0xd800 + "b").build();
+
+        String json = objectMapper.writeValueAsString(event);
+
+        assertThat(json).contains("\"content\":\"a\\ud800b\"");
+        String sent = new String(json.getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(objectMapper.readValue(sent, Event.class)).isEqualTo(event);
+    }
 }

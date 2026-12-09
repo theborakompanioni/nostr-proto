@@ -11,7 +11,10 @@ import static org.tbk.nostr.proto.json.Json.json;
 /**
  * Writes NIP-01 messages as JSON.
  *
- * <p>Output is compact and deterministic; event properties follow NIP-01 order.
+ * <p>Output is compact and deterministic; event properties follow NIP-01 order. Lone surrogates
+ * (which cannot be encoded in UTF-8) are escaped (e.g. {@code \ud800}), so that the content and
+ * thus the id of events survive sending, also in the JSON of an
+ * {@link org.tbk.nostr.proto.UnknownMessage}.
  *
  * <p>Writing is permissive: anything the model can hold is written as-is, including messages that
  * violate NIP-01 (e.g. an empty subscription id or a {@code REQ} without filters), which is useful
@@ -47,7 +50,7 @@ public final class JsonWriter {
      * @throws IllegalArgumentException if no message kind is set
      */
     public static String toJson(Response val) {
-        return JsonResponseWriter.toJson(val);
+        return Json.escapeLoneSurrogates(JsonResponseWriter.toJson(val));
     }
 
     /**
@@ -64,7 +67,7 @@ public final class JsonWriter {
      * @throws IllegalArgumentException if no message kind is set
      */
     public static String toJson(Request val) {
-        return JsonRequestWriter.toJson(val);
+        return Json.escapeLoneSurrogates(JsonRequestWriter.toJson(val));
     }
 
     /**
@@ -76,7 +79,7 @@ public final class JsonWriter {
      * @return the JSON object
      */
     public static String toJson(ProfileMetadata val) {
-        return JsonRequestWriter.toJson(val);
+        return Json.escapeLoneSurrogates(JsonRequestWriter.toJson(val));
     }
 
     /**
@@ -86,10 +89,10 @@ public final class JsonWriter {
      * @return the JSON event
      */
     public static String toJson(Event val) {
-        return json
+        return Json.escapeLoneSurrogates(json
                 .composeString()
                 .addPOJO(Json.eventAsMap(val))
-                .finish();
+                .finish());
     }
 
     /**

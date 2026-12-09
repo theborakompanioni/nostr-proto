@@ -34,6 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Deploy all modules as a single Maven Central deployment from GitHub Actions on release tags (see `deploy.md`)
 
 ### Fixed
+- Escape lone surrogates in all written JSON, not only when serializing for signing; they were replaced with `?` when sent as UTF-8, which changed the content and the id of events
 - Read messages in the Jackson module by copying the JSON tokens instead of going through a tree, which rounded numbers (e.g. `10.0000000000000001`) and dropped duplicate keys, so that it accepts and rejects the same input as `JsonReader`
 - Write `created_at` and `kind` of events as unsigned numbers, matching the serialization for signing; reject negative values when reading, naming the property in the error
 - Sign with a subkey in CI (`signingKeyId`) and treat unset (blank) signing secrets as absent
