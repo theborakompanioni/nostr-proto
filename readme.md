@@ -251,8 +251,9 @@ CI=true ./gradlew test integrationTest e2eTest --rerun-tasks --no-parallel
 
 ### Benchmark
 [JMH](https://github.com/openjdk/jmh) benchmarks for reading and writing messages live in `src/jmh`
-of `nostr-proto-json` and `jackson-datatype-nostr`. They are not run by `build`; results depend on
-the machine, so compare runs on the same machine (e.g. before and after a change).
+of `nostr-proto-json` and `jackson-datatype-nostr`. `build` compiles and checks them, but does not
+run them. Results depend on the machine, so compare runs on the same machine (e.g. before and after
+a change).
 ```shell script
 ./gradlew jmh
 # or a single module

@@ -22,7 +22,8 @@ dependencies {
     }
 }
 
-// Benchmarks in src/jmh, run with `./gradlew :jackson-datatype-nostr:jmh`; not part of `build` or the published jar
+// Benchmarks in src/jmh, run with `./gradlew :jackson-datatype-nostr:jmh`. `build` compiles and checks them (so that
+// they cannot silently break), but does not run them; they are not part of the published jar.
 jmh {
     jmhVersion = libs.versions.jmh.get()
     // benchmarks do not need test code; its dependencies would conflict with those of JMH
