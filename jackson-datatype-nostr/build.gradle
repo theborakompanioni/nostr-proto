@@ -6,7 +6,8 @@ plugins {
 description = 'Support for datatypes of nostr-proto library'
 
 dependencies {
-    // part of the API: the (de)serializers handle the types of nostr-proto and extend those of jackson-databind
+    // part of the API: the (de)serializers extend those of jackson-databind, and reading fails with the
+    // InvalidMessageException of nostr-proto-json as cause
     api project(':nostr-proto-json')
     api libs.jackson.databind
 

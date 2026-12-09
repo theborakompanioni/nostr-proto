@@ -32,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Serialize event and filter JSON in a deterministic order
 - Deploy all modules as a single Maven Central deployment from GitHub Actions on release tags (see `deploy.md`)
-- Read tag filters, tags and filters with fewer copies, and validate valid events with `Nip01Validator` without allocating
+- Read tag filters and tags with fewer copies, and validate valid events with `Nip01Validator` without formatting their id
 - Publish `nostr-proto-json` and `jackson-databind` as compile dependencies of `jackson-datatype-nostr`, as its serializers and deserializers expose their types
 
 ### Fixed
@@ -49,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Reject trailing content after JSON messages
 - Report clear errors for non-object events, filters, and count results
 - Report a missing `count` property in `COUNT` responses
-- Write the parts of a `birthday` as unsigned numbers, like all other unsigned numbers (e.g. `4294967295` instead of `-1`)
+- Write the parts of a `birthday` as unsigned numbers (e.g. `4294967295` instead of `-1`); reading still ignores parts above `2147483647`
 - Never cut a surrogate pair when abbreviating a tag filter key for an error message, which left a lone surrogate in the message
 
 ## [0.5.0] - 2026-09-05
