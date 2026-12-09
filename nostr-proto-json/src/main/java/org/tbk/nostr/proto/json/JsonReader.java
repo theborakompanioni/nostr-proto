@@ -91,7 +91,7 @@ public final class JsonReader {
      * @throws InvalidMessageException if the value is not a JSON object
      */
     public static ProfileMetadata fromJson(String val, ProfileMetadata.Builder metadata) {
-        return JsonResponseReader.fromJson(val, metadata);
+        return JsonProfileMetadata.fromJson(val, metadata);
     }
 
     /**

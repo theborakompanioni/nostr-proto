@@ -77,7 +77,7 @@ public final class JsonWriter {
      * @return the JSON object
      */
     public static String toJson(ProfileMetadata val) {
-        return Json.escapeLoneSurrogates(JsonRequestWriter.toJson(val));
+        return Json.escapeLoneSurrogates(JsonProfileMetadata.toJson(val));
     }
 
     /**

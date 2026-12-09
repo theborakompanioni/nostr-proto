@@ -1,14 +1,11 @@
 package org.tbk.nostr.proto.json;
 
-import com.google.protobuf.Descriptors.FieldDescriptor;
 import org.tbk.nostr.proto.*;
 import tools.jackson.jr.ob.JSONComposer;
 import tools.jackson.jr.ob.comp.ArrayComposer;
-import tools.jackson.jr.ob.comp.ObjectComposer;
 
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 
 import static org.tbk.nostr.proto.json.Json.json;
 
@@ -31,27 +28,6 @@ final class JsonRequestWriter {
             case UNKNOWN -> Json.toJson(val.getUnknown());
             case KIND_NOT_SET -> throw new IllegalArgumentException("Kind not set");
         };
-    }
-
-    static String toJson(ProfileMetadata val) {
-        ObjectComposer<JSONComposer<String>> builder = json
-                .composeString()
-                .startObject();
-
-        Map<FieldDescriptor, Object> allFields = val.getAllFields();
-        for (Map.Entry<FieldDescriptor, Object> entry : allFields.entrySet()) {
-            if (entry.getValue() instanceof Birthday birthday) {
-                ObjectComposer<ObjectComposer<JSONComposer<String>>> birthdayObject =
-                        builder.startObjectProperty(entry.getKey().getJsonName());
-                // the parts are uint32, written unsigned like the other unsigned numbers
-                birthday.getAllFields().forEach((field, value) ->
-                        birthdayObject.put(field.getJsonName(), Integer.toUnsignedLong((Integer) value)));
-                birthdayObject.end();
-            } else {
-                builder.putObject(entry.getKey().getJsonName(), entry.getValue());
-            }
-        }
-        return builder.end().finish();
     }
 
     private static String toJson(CloseRequest val) {

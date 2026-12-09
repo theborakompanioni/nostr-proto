@@ -546,7 +546,7 @@ class JsonRequestWriterTest {
 
     @Test
     void itShouldWriteMetadata0() {
-        String json = JsonRequestWriter.toJson(ProfileMetadata.newBuilder()
+        String json = JsonProfileMetadata.toJson(ProfileMetadata.newBuilder()
                 .setName("name")
                 .setAbout("about")
                 .setPicture(URI.create("https://www.example.com/example.png").toString())
@@ -563,7 +563,7 @@ class JsonRequestWriterTest {
 
     @Test
     void itShouldWriteMetadata1() {
-        String json = JsonRequestWriter.toJson(ProfileMetadata.newBuilder()
+        String json = JsonProfileMetadata.toJson(ProfileMetadata.newBuilder()
                 .setName("name")
                 .setAbout("about")
                 .setPicture(URI.create("https://www.example.com/picture.png").toString())

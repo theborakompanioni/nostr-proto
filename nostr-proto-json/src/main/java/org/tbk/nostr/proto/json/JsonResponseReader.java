@@ -1,7 +1,6 @@
 package org.tbk.nostr.proto.json;
 
 import com.google.protobuf.ByteString;
-import com.google.protobuf.Descriptors;
 import org.tbk.nostr.proto.*;
 
 import java.util.List;
@@ -93,10 +92,6 @@ final class JsonResponseReader {
         }
     }
 
-    static ProfileMetadata fromJson(String val, ProfileMetadata.Builder metadata) {
-        return metadataFromMap(Json.mapFrom(val, "profile metadata"), metadata);
-    }
-
     private static String subscriptionIdFrom(List<Object> message) {
         return Json.stringFrom(Json.element(message, 1, "subscription id"), "subscription id");
     }
@@ -136,47 +131,5 @@ final class JsonResponseReader {
         }
 
         return builder.build();
-    }
-
-    private static ProfileMetadata metadataFromMap(Map<String, Object> map, ProfileMetadata.Builder builder) {
-        for (Descriptors.FieldDescriptor field : builder.getDescriptorForType().getFields()) {
-            Object value = map.get(field.getJsonName());
-            // metadata is free-form user content: a missing, null or mistyped property
-            // keeps the current value on the builder instead of failing the whole profile
-            if (field.getJavaType() == Descriptors.FieldDescriptor.JavaType.MESSAGE) {
-                if (!field.getMessageType().equals(Birthday.getDescriptor())) {
-                    throw new IllegalStateException("Unsupported metadata type: " + field.getMessageType().getFullName());
-                }
-                if (value instanceof Map<?, ?> birthday) {
-                    builder.setField(field, birthdayFromMap(birthday));
-                }
-            } else if (hasMetadataValueType(field, value)) {
-                builder.setField(field, value);
-            }
-        }
-
-        return builder.build();
-    }
-
-    private static boolean hasMetadataValueType(Descriptors.FieldDescriptor field, Object value) {
-        return switch (field.getJavaType()) {
-            case STRING -> value instanceof String;
-            case BOOLEAN -> value instanceof Boolean;
-            default -> throw new IllegalStateException("Unsupported metadata type: " + field.getJavaType());
-        };
-    }
-
-    /**
-     * Reads a NIP-24 birthday leniently: each part is optional, and parts that are not
-     * non-negative integers are ignored.
-     */
-    private static Birthday birthdayFromMap(Map<?, ?> map) {
-        Birthday.Builder birthday = Birthday.newBuilder();
-        for (Descriptors.FieldDescriptor field : Birthday.getDescriptor().getFields()) {
-            if (map.get(field.getJsonName()) instanceof Integer value && value >= 0) {
-                birthday.setField(field, value);
-            }
-        }
-        return birthday.build();
     }
 }
