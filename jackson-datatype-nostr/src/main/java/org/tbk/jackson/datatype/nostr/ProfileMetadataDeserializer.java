@@ -24,6 +24,6 @@ public class ProfileMetadataDeserializer extends StdDeserializer<ProfileMetadata
 
     @Override
     public ProfileMetadata deserialize(JsonParser p, DeserializationContext ctxt) {
-        return JsonReader.fromJson(p.readValueAsTree().toString(), ProfileMetadata.newBuilder());
+        return JsonReader.fromJson(JsonText.of(p), ProfileMetadata.newBuilder());
     }
 }

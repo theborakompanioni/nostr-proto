@@ -24,6 +24,6 @@ public class EventDeserializer extends StdDeserializer<Event> {
 
     @Override
     public Event deserialize(JsonParser p, DeserializationContext ctxt) {
-        return JsonReader.fromJson(p.readValueAsTree().toString(), Event.newBuilder());
+        return JsonReader.fromJson(JsonText.of(p), Event.newBuilder());
     }
 }

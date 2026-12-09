@@ -24,6 +24,6 @@ public class RequestDeserializer extends StdDeserializer<Request> {
 
     @Override
     public Request deserialize(JsonParser p, DeserializationContext ctxt) {
-        return JsonReader.fromJson(p.readValueAsTree().toString(), Request.newBuilder());
+        return JsonReader.fromJson(JsonText.of(p), Request.newBuilder());
     }
 }

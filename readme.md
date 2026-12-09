@@ -224,6 +224,11 @@ String json = mapper.writeValueAsString(request);
 Request parsed = mapper.readValue(json, Request.class);
 ```
 
+The deserializers delegate to `JsonReader`, so they accept and reject the same input: the JSON
+is copied token by token, keeping numbers as written (e.g. `10.0000000000000001` is rejected as
+a `limit`) and duplicate keys (rejected). Whitespace and string escapes are not kept, so an
+`UnknownMessage` read through Jackson holds the same JSON value, but not necessarily the same text.
+
 ## Development
 
 ### Requirements

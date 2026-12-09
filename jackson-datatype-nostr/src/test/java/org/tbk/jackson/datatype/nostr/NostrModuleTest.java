@@ -7,12 +7,14 @@ import org.tbk.nostr.identity.Signer;
 import org.tbk.nostr.identity.SimpleSigner;
 import org.tbk.nostr.proto.*;
 import org.tbk.nostr.util.MoreEvents;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JacksonModule;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.jr.ob.JSON;
 
 import java.io.IOException;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -259,5 +261,67 @@ class NostrModuleTest {
         org.tbk.nostr.proto.json.InvalidMessageException invalid = (org.tbk.nostr.proto.json.InvalidMessageException) cause;
         assertThat(invalid.getMessage()).isEqualTo("Expected property 'search' to be a string");
         assertThat(invalid.getSubscriptionId()).contains("sub");
+    }
+
+    private static org.tbk.nostr.proto.json.InvalidMessageException invalidMessageCause(Throwable e) {
+        Throwable cause = e;
+        while (cause != null && !(cause instanceof org.tbk.nostr.proto.json.InvalidMessageException)) {
+            cause = cause.getCause();
+        }
+        assertThat(cause).isInstanceOf(org.tbk.nostr.proto.json.InvalidMessageException.class);
+        return (org.tbk.nostr.proto.json.InvalidMessageException) cause;
+    }
+
+    @Test
+    void itShouldRejectNonIntegralNumbersLikeJsonReader() {
+        // a tree would round 10.0000000000000001 to the double 10.0
+        Throwable e = Assertions.catchThrowable(() -> objectMapper.readValue(
+                "[\"REQ\",\"sub\",{\"limit\":10.0000000000000001}]", Request.class));
+
+        assertThat(invalidMessageCause(e).getMessage()).isEqualTo("Expected property 'limit' to be an unsigned 32-bit integer");
+    }
+
+    @Test
+    void itShouldReadIntegralFloatsLikeJsonReader() throws IOException {
+        Request request = objectMapper.readValue("[\"REQ\",\"sub\",{\"limit\":1e3,\"since\":1.0}]", Request.class);
+
+        assertThat(request.getReq().getFilters(0).getLimit()).isEqualTo(1000);
+        assertThat(request.getReq().getFilters(0).getSince()).isEqualTo(1);
+    }
+
+    @Test
+    void itShouldRejectDuplicateKeysLikeJsonReader() {
+        // a tree would keep the last value only
+        String json = "[\"REQ\",\"sub\",{\"limit\":1,\"limit\":2}]";
+        Throwable e = Assertions.catchThrowable(() -> objectMapper.readValue(json, Request.class));
+        Throwable direct = Assertions.catchThrowable(() -> org.tbk.nostr.proto.json.JsonReader.fromJson(json, Request.newBuilder()));
+
+        assertThat(direct).isInstanceOf(org.tbk.nostr.proto.json.InvalidMessageException.class);
+        assertThat(invalidMessageCause(e).getMessage()).isEqualTo(direct.getMessage());
+    }
+
+    @Test
+    void itShouldKeepNumbersOfUnknownMessagesAsSent() throws IOException {
+        Request request = objectMapper.readValue("[\"NEG-OPEN\", \"sub\", 1.50, 10.0000000000000001, 1E3]", Request.class);
+
+        // same tokens, whitespace is not kept
+        assertThat(request.getUnknown().getJson()).isEqualTo("[\"NEG-OPEN\",\"sub\",1.50,10.0000000000000001,1E3]");
+    }
+
+    @Test
+    void itShouldReadNonArrayValuesLikeJsonReader() {
+        for (String json : new String[]{"{\"REQ\":1}", "\"REQ\"", "1"}) {
+            Throwable e = Assertions.catchThrowable(() -> objectMapper.readValue(json, Request.class));
+
+            assertThat(invalidMessageCause(e).getMessage()).isEqualTo("Expected message to be a JSON array");
+        }
+    }
+
+    @Test
+    void itShouldReadMessagesNestedInOtherValues() throws IOException {
+        List<Request> requests = objectMapper.readValue("[[\"CLOSE\",\"a\"],[\"CLOSE\",\"b\"]]", new TypeReference<>() {
+        });
+
+        assertThat(requests.stream().map(it -> it.getClose().getId()).toList()).containsExactly("a", "b");
     }
 }

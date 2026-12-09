@@ -25,6 +25,6 @@ public class ResponseDeserializer extends StdDeserializer<Response> {
 
     @Override
     public Response deserialize(JsonParser p, DeserializationContext ctxt) throws JacksonException {
-        return JsonReader.fromJson(p.readValueAsTree().toString(), Response.newBuilder());
+        return JsonReader.fromJson(JsonText.of(p), Response.newBuilder());
     }
 }
