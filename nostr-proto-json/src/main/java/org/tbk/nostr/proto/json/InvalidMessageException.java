@@ -26,7 +26,7 @@ import java.util.Optional;
  * @see JsonReader
  * @see NostrValidator
  */
-public class InvalidMessageException extends IllegalArgumentException {
+public final class InvalidMessageException extends IllegalArgumentException {
 
     @Serial
     private static final long serialVersionUID = 1L;

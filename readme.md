@@ -184,7 +184,9 @@ try {
 }
 ```
 
-`Nip01Validator.validate(request)` returns all violations instead of throwing.
+`Nip01Validator.validate(request)` returns all violations instead of throwing. Each `NostrViolation`
+has a client-safe message, the path of the offending value (e.g. `filters[0].ids[1]`, `event.sig` or
+`subscription_id`) and the message type, subscription id and event id.
 
 The NIP-01 rules are a `NostrValidator`, so additional rules can be added with `and`:
 
@@ -193,7 +195,7 @@ import org.tbk.nostr.proto.json.NostrValidator;
 import org.tbk.nostr.proto.json.NostrViolation;
 
 NostrValidator<Request> maxTenFilters = request -> request.getReq().getFiltersCount() > 10
-        ? List.of(new NostrViolation("Too many filters", "REQ", request.getReq().getId(), null))
+        ? List.of(new NostrViolation("Too many filters", "filters", "REQ", request.getReq().getId(), null))
         : List.of();
 
 NostrValidator<Request> validator = Nip01Validator.requests().and(maxTenFilters);

@@ -8,7 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Breaking
 - Reject empty tags (`[]`) instead of silently dropping them, which changed the event id
 - Separate parsing from validation: `JsonReader` checks the structure only, `JsonWriter` writes anything the model can hold, and the new `Nip01Validator` checks NIP-01 constraints on demand (see README)
-- Throw `InvalidMessageException` (an `IllegalArgumentException`) for all read errors, including `null` input and malformed JSON, with short client-safe messages and the message type, subscription id and event id where known, also for trailing content
+- Throw `InvalidMessageException` (a final `IllegalArgumentException`) for all read errors, including `null` input and malformed JSON, with short client-safe messages and the message type, subscription id and event id where known, also for trailing content
 - Read messages of types this library does not model (e.g. `NEG-OPEN` from NIP-77) as `UnknownMessage` (new `UNKNOWN` case of `Request` and `Response`) instead of failing, so that consumers can support other NIPs; `KIND_NOT_SET` is no longer accepted as a message type. `switch` expressions over `KindCase` without `default` must handle `UNKNOWN`
 - Read values without conversion: tag values of events and filters, `search`, `content`, ids, messages and challenges must be strings, numbers must be JSON numbers, `approximate` must be a boolean (e.g. `["e",1]`, `"search": 5` and `"limit": "10"` are rejected)
 - Reject `OK` messages whose success value is not a boolean
@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `Nip01Validator`, which checks subscription ids (1 to 64 characters), `ids`/`authors` (32 bytes) and `kinds` (0 to 65535) of requests, subscription ids and the `OK` event id of responses, and `id`, `pubkey`, `sig` and `kind` of events, and returns violations with message type, subscription id and event id
-- `NostrValidator`, a composable validator interface (`and`, `requireValid`), and `NostrViolation`; `Nip01Validator.requests()`, `Nip01Validator.responses()` and `Nip01Validator.events()` return the NIP-01 rules, so custom rules (e.g. relay policy) can be added
+- `NostrValidator`, a composable validator interface (`and`, `requireValid`), and `NostrViolation`, which names the path of the offending value (e.g. `filters[0].ids[1]`); `Nip01Validator.requests()`, `Nip01Validator.responses()` and `Nip01Validator.events()` return the NIP-01 rules, so custom rules (e.g. relay policy) can be added
 - Write `UnknownMessage` as its JSON, unchanged
 - Read `REQ` and `COUNT` requests without filters
 - Read integral floats as numbers (e.g. `1.0` and `1e3`, but not `1.5` or `10.0000000000000001`)

@@ -56,7 +56,7 @@ class Nip01ValidatorTest {
                 "Expected event pubkey to be 32 bytes",
                 "Expected event kind to be between 0 and 65535",
                 "Expected event sig to be 64 bytes"));
-        assertThat(violations.getFirst(), is(new NostrViolation("Expected event id to be 32 bytes", null, null, "ab")));
+        assertThat(violations.getFirst(), is(new NostrViolation("Expected event id to be 32 bytes", "id", null, null, "ab")));
     }
 
     @Test
@@ -72,12 +72,12 @@ class Nip01ValidatorTest {
         NostrViolation eventViolation = Nip01Validator.validate(Request.newBuilder()
                 .setEvent(EventRequest.newBuilder().setEvent(event))
                 .build()).getFirst();
-        assertThat(eventViolation, is(new NostrViolation("Expected event sig to be 64 bytes", "EVENT", null, ID_HEX)));
+        assertThat(eventViolation, is(new NostrViolation("Expected event sig to be 64 bytes", "event.sig", "EVENT", null, ID_HEX)));
 
         NostrViolation authViolation = Nip01Validator.validate(Request.newBuilder()
                 .setAuth(AuthRequest.newBuilder().setEvent(event))
                 .build()).getFirst();
-        assertThat(authViolation, is(new NostrViolation("Expected event sig to be 64 bytes", "AUTH", null, ID_HEX)));
+        assertThat(authViolation, is(new NostrViolation("Expected event sig to be 64 bytes", "event.sig", "AUTH", null, ID_HEX)));
     }
 
     @Test
@@ -123,6 +123,11 @@ class Nip01ValidatorTest {
                 "Expected 'authors[0]' of filter 1 to be 32 bytes",
                 "Expected 'kinds[1]' of filter 1 to be between 0 and 65535",
                 "Expected 'kinds[2]' of filter 1 to be between 0 and 65535"));
+        assertThat(violations.stream().map(NostrViolation::path).toList(), contains(
+                "filters[0].ids[1]",
+                "filters[1].authors[0]",
+                "filters[1].kinds[1]",
+                "filters[1].kinds[2]"));
         for (NostrViolation violation : violations) {
             assertThat(violation.type(), is("REQ"));
             assertThat(violation.subscriptionId(), is("sub"));
@@ -158,12 +163,13 @@ class Nip01ValidatorTest {
                 .build()).getFirst();
 
         assertThat(violation, is(new NostrViolation(
-                "Expected subscription id to be 1 to 64 characters", "CLOSE", "", null)));
+                "Expected subscription id to be 1 to 64 characters", "subscription_id", "CLOSE", "", null)));
     }
 
     @Test
     void itShouldReportMissingMessageType() {
-        assertThat(messages(Nip01Validator.validate(Request.getDefaultInstance())), contains("Missing message type"));
+        assertThat(Nip01Validator.validate(Request.getDefaultInstance()), contains(
+                new NostrViolation("Missing message type", null, null, null, null)));
     }
 
     @Test
@@ -247,7 +253,7 @@ class Nip01ValidatorTest {
                 .build();
 
         assertThat(Nip01Validator.validate(response), contains(
-                new NostrViolation("Expected event sig to be 64 bytes", "EVENT", "sub", ID_HEX)));
+                new NostrViolation("Expected event sig to be 64 bytes", "event.sig", "EVENT", "sub", ID_HEX)));
     }
 
     @Test
@@ -261,12 +267,13 @@ class Nip01ValidatorTest {
         assertThat(e.getEventId(), is(Optional.of("ab")));
 
         assertThat(Nip01Validator.validate(Response.newBuilder().setOk(OkResponse.getDefaultInstance()).build()), contains(
-                new NostrViolation("Expected event id to be 32 bytes", "OK", null, null)));
+                new NostrViolation("Expected event id to be 32 bytes", "event_id", "OK", null, null)));
     }
 
     @Test
     void itShouldReportMissingMessageTypeOfResponse() {
-        assertThat(messages(Nip01Validator.validate(Response.getDefaultInstance())), contains("Missing message type"));
+        assertThat(Nip01Validator.validate(Response.getDefaultInstance()), contains(
+                new NostrViolation("Missing message type", null, null, null, null)));
     }
 
     @Test
@@ -318,5 +325,34 @@ class Nip01ValidatorTest {
         assertThat(messages(Nip01Validator.validate(request)), contains(
                 "Expected 'authors[0]' of filter 0 to be 32 bytes",
                 "Expected 'authors[0]' of filter 1 to be 32 bytes"));
+    }
+
+    @Test
+    void itShouldNameThePathOfEachEventProperty() {
+        Event invalid = Event.newBuilder().setKind(65536).build();
+
+        assertThat(Nip01Validator.validate(invalid).stream().map(NostrViolation::path).toList(),
+                contains("id", "pubkey", "kind", "sig"));
+        assertThat(Nip01Validator.validate(Request.newBuilder()
+                        .setEvent(EventRequest.newBuilder().setEvent(invalid))
+                        .build()).stream().map(NostrViolation::path).toList(),
+                contains("event.id", "event.pubkey", "event.kind", "event.sig"));
+    }
+
+    @Test
+    void itShouldNameThePathOfSubscriptionIdsOfResponses() {
+        Response response = Response.newBuilder()
+                .setEvent(EventResponse.newBuilder().setSubscriptionId("").setEvent(validEvent()))
+                .build();
+
+        assertThat(Nip01Validator.validate(response), contains(
+                new NostrViolation("Expected subscription id to be 1 to 64 characters", "subscription_id", "EVENT", "", null)));
+    }
+
+    @Test
+    void itShouldCreateViolationsWithoutPath() {
+        NostrViolation violation = new NostrViolation("Too many filters", "REQ", "sub", null);
+
+        assertThat(violation, is(new NostrViolation("Too many filters", null, "REQ", "sub", null)));
     }
 }

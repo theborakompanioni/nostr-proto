@@ -13,7 +13,7 @@ import java.util.List;
  * <pre>{@code
  * NostrValidator<Request> validator = Nip01Validator.requests()
  *         .and(request -> request.getReq().getFiltersCount() > 10
- *                 ? List.of(new NostrViolation("Too many filters", "REQ", request.getReq().getId(), null))
+ *                 ? List.of(new NostrViolation("Too many filters", "filters", "REQ", request.getReq().getId(), null))
  *                 : List.of());
  *
  * Request request = validator.requireValid(JsonReader.fromJson(json, Request.newBuilder()));

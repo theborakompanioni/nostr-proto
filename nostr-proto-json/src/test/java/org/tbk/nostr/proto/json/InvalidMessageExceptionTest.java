@@ -2,6 +2,7 @@ package org.tbk.nostr.proto.json;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Modifier;
 import java.util.Optional;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -52,5 +53,11 @@ class InvalidMessageExceptionTest {
         InvalidMessageException original = new InvalidMessageException("message");
 
         assertThat(original.withContext("REQ", null, null).getStackTrace(), is(original.getStackTrace()));
+    }
+
+    @Test
+    void itShouldBeFinal() {
+        // withContext creates copies, which would lose the type of a subclass
+        assertThat(Modifier.isFinal(InvalidMessageException.class.getModifiers()), is(true));
     }
 }

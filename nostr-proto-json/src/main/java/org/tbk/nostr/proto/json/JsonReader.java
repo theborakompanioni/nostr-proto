@@ -32,6 +32,9 @@ import java.util.Map;
  * value, throws an {@link InvalidMessageException} with a short message that is safe to send back
  * to a client.
  *
+ * <p>The given builder is filled while reading. If reading fails, the builder may be left
+ * partially filled, so discard it instead of reusing it.
+ *
  * @see JsonWriter
  * @see <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md">NIP-01</a>
  */

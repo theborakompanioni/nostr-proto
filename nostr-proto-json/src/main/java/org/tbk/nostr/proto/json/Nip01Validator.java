@@ -53,7 +53,7 @@ public final class Nip01Validator {
 
     private static final NostrValidator<Request> REQUESTS = Nip01Validator::validateRequest;
     private static final NostrValidator<Response> RESPONSES = Nip01Validator::validateResponse;
-    private static final NostrValidator<Event> EVENTS = event -> validateEvent(event, null, null);
+    private static final NostrValidator<Event> EVENTS = event -> validateEvent(event, "", null, null);
 
     private Nip01Validator() {
         throw new UnsupportedOperationException();
@@ -156,13 +156,13 @@ public final class Nip01Validator {
 
     private static List<NostrViolation> validateRequest(Request request) {
         return switch (request.getKindCase()) {
-            case EVENT -> validateEvent(request.getEvent().getEvent(), "EVENT", null);
-            case AUTH -> validateEvent(request.getAuth().getEvent(), "AUTH", null);
+            case EVENT -> validateEvent(request.getEvent().getEvent(), "event.", "EVENT", null);
+            case AUTH -> validateEvent(request.getAuth().getEvent(), "event.", "AUTH", null);
             case REQ -> validateSubscription("REQ", request.getReq().getId(), request.getReq().getFiltersList());
             case COUNT -> validateSubscription("COUNT", request.getCount().getId(), request.getCount().getFiltersList());
             case CLOSE -> validateSubscription("CLOSE", request.getClose().getId(), List.of());
             case UNKNOWN -> List.of();
-            case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null));
+            case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null, null));
         };
     }
 
@@ -171,17 +171,17 @@ public final class Nip01Validator {
             case EVENT -> {
                 String subscriptionId = response.getEvent().getSubscriptionId();
                 List<NostrViolation> violations = new ArrayList<>(validateSubscription("EVENT", subscriptionId, List.of()));
-                violations.addAll(validateEvent(response.getEvent().getEvent(), "EVENT", subscriptionId));
+                violations.addAll(validateEvent(response.getEvent().getEvent(), "event.", "EVENT", subscriptionId));
                 yield List.copyOf(violations);
             }
             case OK -> response.getOk().getEventId().size() == ID_LENGTH
                     ? List.of()
-                    : List.of(new NostrViolation("Expected event id to be 32 bytes", "OK", null, hexOrNull(response.getOk().getEventId())));
+                    : List.of(new NostrViolation("Expected event id to be 32 bytes", "event_id", "OK", null, hexOrNull(response.getOk().getEventId())));
             case EOSE -> validateSubscription("EOSE", response.getEose().getSubscriptionId(), List.of());
             case CLOSED -> validateSubscription("CLOSED", response.getClosed().getSubscriptionId(), List.of());
             case COUNT -> validateSubscription("COUNT", response.getCount().getSubscriptionId(), List.of());
             case NOTICE, AUTH, UNKNOWN -> List.of();
-            case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null));
+            case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null, null));
         };
     }
 
@@ -189,20 +189,23 @@ public final class Nip01Validator {
         return bytes.isEmpty() ? null : HexFormat.of().formatHex(bytes.toByteArray());
     }
 
-    private static List<NostrViolation> validateEvent(Event event, String type, String subscriptionId) {
+    /**
+     * Validates an event; {@code pathPrefix} is prepended to the property names, e.g. {@code event.}.
+     */
+    private static List<NostrViolation> validateEvent(Event event, String pathPrefix, String type, String subscriptionId) {
         List<NostrViolation> violations = new ArrayList<>();
         String eventId = hexOrNull(event.getId());
         if (event.getId().size() != ID_LENGTH) {
-            violations.add(new NostrViolation("Expected event id to be 32 bytes", type, subscriptionId, eventId));
+            violations.add(new NostrViolation("Expected event id to be 32 bytes", pathPrefix + "id", type, subscriptionId, eventId));
         }
         if (event.getPubkey().size() != ID_LENGTH) {
-            violations.add(new NostrViolation("Expected event pubkey to be 32 bytes", type, subscriptionId, eventId));
+            violations.add(new NostrViolation("Expected event pubkey to be 32 bytes", pathPrefix + "pubkey", type, subscriptionId, eventId));
         }
         if (Integer.toUnsignedLong(event.getKind()) > MAX_KIND) {
-            violations.add(new NostrViolation("Expected event kind to be between 0 and 65535", type, subscriptionId, eventId));
+            violations.add(new NostrViolation("Expected event kind to be between 0 and 65535", pathPrefix + "kind", type, subscriptionId, eventId));
         }
         if (event.getSig().size() != SIG_LENGTH) {
-            violations.add(new NostrViolation("Expected event sig to be 64 bytes", type, subscriptionId, eventId));
+            violations.add(new NostrViolation("Expected event sig to be 64 bytes", pathPrefix + "sig", type, subscriptionId, eventId));
         }
         return List.copyOf(violations);
     }
@@ -210,7 +213,8 @@ public final class Nip01Validator {
     private static List<NostrViolation> validateSubscription(String type, String subscriptionId, List<Filter> filters) {
         List<NostrViolation> violations = new ArrayList<>();
         if (subscriptionId.isEmpty() || subscriptionId.length() > MAX_SUBSCRIPTION_ID_LENGTH) {
-            violations.add(new NostrViolation("Expected subscription id to be 1 to 64 characters", type, subscriptionId, null));
+            violations.add(new NostrViolation("Expected subscription id to be 1 to 64 characters", "subscription_id", type,
+                    subscriptionId, null));
         }
         for (int i = 0; i < filters.size(); i++) {
             Filter filter = filters.get(i);
@@ -220,7 +224,7 @@ public final class Nip01Validator {
             for (int j = 0; j < kinds.size(); j++) {
                 if (Integer.toUnsignedLong(kinds.get(j)) > MAX_KIND) {
                     violations.add(new NostrViolation("Expected 'kinds[%d]' of filter %d to be between 0 and 65535".formatted(j, i),
-                            type, subscriptionId, null));
+                            "filters[%d].kinds[%d]".formatted(i, j), type, subscriptionId, null));
                 }
             }
         }
@@ -233,7 +237,7 @@ public final class Nip01Validator {
         for (int j = 0; j < values.size(); j++) {
             if (values.get(j).size() != ID_LENGTH) {
                 violations.add(new NostrViolation("Expected '%s[%d]' of filter %d to be 32 bytes".formatted(name, j, filterIndex),
-                        type, subscriptionId, null));
+                        "filters[%d].%s[%d]".formatted(filterIndex, name, j), type, subscriptionId, null));
             }
         }
     }
