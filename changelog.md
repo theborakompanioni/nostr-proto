@@ -20,7 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - `Nip01Validator`, which checks subscription ids (1 to 64 characters), `ids`/`authors` (32 bytes) and `kinds` (0 to 65535) of requests, subscription ids and the `OK` event id of responses, and `id`, `pubkey`, `sig` and `kind` of events, and returns violations with message type, subscription id and event id
 - `NostrValidator`, a composable validator interface (`and`, `requireValid`), and `NostrViolation`, which names the path of the offending value (e.g. `filters[0].ids[1]`); `Nip01Validator.requests()`, `Nip01Validator.responses()` and `Nip01Validator.events()` return the NIP-01 rules, so custom rules (e.g. relay policy) can be added
-- Write `UnknownMessage` as its JSON, unchanged
+- Write `UnknownMessage` as its JSON, unchanged and unchecked; an empty message type (`[""]`) is rejected as missing
 - Read `REQ` and `COUNT` requests without filters
 - Read integral floats as numbers (e.g. `1.0` and `1e3`, but not `1.5` or `10.0000000000000001`)
 - Document JSON and Jackson usage in the README

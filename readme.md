@@ -142,7 +142,9 @@ switch (response.getKindCase()) {
 ```
 
 `JsonWriter` writes an `UnknownMessage` as its JSON, unchanged. The JSON is untrusted input of
-any size.
+any size. The writer does not check it: messages read by `JsonReader` hold valid JSON, but an
+`UnknownMessage` built by hand must too, so build its JSON with a JSON library instead of
+concatenating strings (e.g. user input in `["NEG-MSG","sub","..."]` could inject elements).
 
 #### Validation
 

@@ -217,7 +217,7 @@ class JsonReaderStructureTest {
     // --- message types this library does not model
 
     @ParameterizedTest
-    @ValueSource(strings = {"NEG-OPEN", "req", "Event", "KIND_NOT_SET", ""})
+    @ValueSource(strings = {"NEG-OPEN", "req", "Event", "KIND_NOT_SET", " "})
     void itShouldReadUnknownMessageTypes(String type) {
         String json = "[\"%s\",\"sub\",{\"a\":[1,null]},\"6100\"]".formatted(type);
         UnknownMessage expected = UnknownMessage.newBuilder().setType(type).setJson(json).build();
@@ -346,6 +346,13 @@ class JsonReaderStructureTest {
         assertThat(readRequestFailing("[1]").getMessage(), is("Expected message type to be a string"));
         assertThat(readRequestFailing("[null]").getMessage(), is("Expected message type to be a string"));
         assertThat(readRequestFailing("[]").getMessage(), is("Missing message type"));
+    }
+
+    @Test
+    void itShouldFailToReadMessageWithEmptyType() {
+        assertThat(readRequestFailing("[\"\"]").getMessage(), is("Missing message type"));
+        assertThat(readResponseFailing("[\"\",\"sub\"]").getMessage(), is("Missing message type"));
+        assertThat(readRequestFailing("[\"\"]").getType(), is(Optional.empty()));
     }
 
     @Test

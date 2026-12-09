@@ -100,6 +100,10 @@ final class Json {
             throw new InvalidMessageException("Missing message type");
         }
         if (message.getFirst() instanceof String type) {
+            // no NIP defines an empty type, and an empty UnknownMessage type would equal an unset one
+            if (type.isEmpty()) {
+                throw new InvalidMessageException("Missing message type");
+            }
             return type;
         }
         throw new InvalidMessageException("Expected message type to be a string");

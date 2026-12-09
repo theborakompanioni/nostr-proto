@@ -48,7 +48,8 @@ message Request {
 }
 
 // A message of a type this library does not model, kept as it was sent so that consumers can
-// support other NIPs themselves. The JSON is untrusted input of any size.
+// support other NIPs themselves. The JSON is untrusted input of any size. Writers output it
+// unchecked, so a message built by hand must hold valid JSON (build it with a JSON library).
 message UnknownMessage {
   // the first element of the message, e.g. "NEG-OPEN"
   string type = 1 [json_name = "type"];

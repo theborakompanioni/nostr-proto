@@ -39,6 +39,8 @@ public final class JsonWriter {
      * <p>Supported messages are {@code EVENT}, {@code OK}, {@code EOSE}, {@code CLOSED},
      * {@code NOTICE}, {@code COUNT} and {@code AUTH}. An {@link org.tbk.nostr.proto.UnknownMessage}
      * is written as its JSON, unchanged, or as {@code [<type>]} if no JSON is set.
+     * The JSON is not checked: an {@code UnknownMessage} built by hand must hold valid JSON, so
+     * build it with a JSON library instead of concatenating strings.
      *
      * @param val the message to write
      * @return the JSON message
@@ -54,6 +56,8 @@ public final class JsonWriter {
      * <p>Supported messages are {@code EVENT}, {@code REQ}, {@code CLOSE}, {@code COUNT} and
      * {@code AUTH}. An {@link org.tbk.nostr.proto.UnknownMessage} is written as its JSON,
      * unchanged, or as {@code [<type>]} if no JSON is set.
+     * The JSON is not checked: an {@code UnknownMessage} built by hand must hold valid JSON, so
+     * build it with a JSON library instead of concatenating strings.
      *
      * @param val the message to write
      * @return the JSON message
