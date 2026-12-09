@@ -83,7 +83,6 @@ final class JsonRequestWriter {
     /**
      * Writes an event as JSON.
      */
-    // @VisibleForTesting
     static String toJson(Event event) {
         return json.asString(Json.eventAsMap(event));
     }
