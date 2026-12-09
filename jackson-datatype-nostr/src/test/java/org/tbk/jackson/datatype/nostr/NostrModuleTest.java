@@ -335,4 +335,14 @@ class NostrModuleTest {
         String sent = new String(json.getBytes(java.nio.charset.StandardCharsets.UTF_8), java.nio.charset.StandardCharsets.UTF_8);
         assertThat(objectMapper.readValue(sent, Event.class)).isEqualTo(event);
     }
+
+    @Test
+    void itShouldRejectDeeplyNestedInput() {
+        // untrusted input must not exhaust the stack: the parser limits the nesting depth
+        String json = "[\"NEG-OPEN\"," + "[".repeat(100_000);
+
+        Throwable e = Assertions.catchThrowable(() -> objectMapper.readValue(json, Request.class));
+
+        assertThat(e).isInstanceOf(tools.jackson.core.JacksonException.class);
+    }
 }

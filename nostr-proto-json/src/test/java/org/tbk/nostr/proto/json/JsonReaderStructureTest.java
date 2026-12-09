@@ -636,4 +636,20 @@ class JsonReaderStructureTest {
                 Filter.newBuilder().setLimit(1).build(),
                 Filter.newBuilder().setLimit(2).build())));
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"[", "{\"a\":"})
+    void itShouldRejectDeeplyNestedInput(String open) {
+        // untrusted input must not exhaust the stack: the parser limits the nesting depth
+        String json = "[\"NEG-OPEN\"," + open.repeat(100_000);
+
+        InvalidMessageException request = readRequestFailing(json);
+        InvalidMessageException response = readResponseFailing(json);
+        InvalidMessageException event = assertThrows(InvalidMessageException.class,
+                () -> JsonReader.fromJson(open.repeat(100_000), Event.newBuilder()));
+
+        assertThat(request.getMessage(), is("Invalid JSON"));
+        assertThat(response.getMessage(), is("Invalid JSON"));
+        assertThat(event.getMessage(), is("Invalid JSON"));
+    }
 }
