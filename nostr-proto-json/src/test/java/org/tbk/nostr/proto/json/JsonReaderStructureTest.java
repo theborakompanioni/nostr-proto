@@ -637,6 +637,14 @@ class JsonReaderStructureTest {
                 Filter.newBuilder().setLimit(2).build())));
     }
 
+    @Test
+    void itShouldReadFiltersThatOnlyDifferInKeyOrderOnce() {
+        Request request = JsonReader.fromJson("[\"REQ\",\"sub\",{\"#e\":[\"a\"],\"#p\":[\"b\"]},{\"#p\":[\"b\"],\"#e\":[\"a\"]}]",
+                Request.newBuilder());
+
+        assertThat(request.getReq().getFiltersCount(), is(1));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"[", "{\"a\":"})
     void itShouldRejectDeeplyNestedInput(String open) {
