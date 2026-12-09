@@ -28,8 +28,8 @@ class Nip01ValidatorTest {
                 .setSig(SIG);
     }
 
-    private static List<String> messages(List<Nip01Validator.Violation> violations) {
-        return violations.stream().map(Nip01Validator.Violation::message).toList();
+    private static List<String> messages(List<NostrViolation> violations) {
+        return violations.stream().map(NostrViolation::message).toList();
     }
 
     @Test
@@ -49,14 +49,14 @@ class Nip01ValidatorTest {
                 .setSig(ID)
                 .build();
 
-        List<Nip01Validator.Violation> violations = Nip01Validator.validate(event);
+        List<NostrViolation> violations = Nip01Validator.validate(event);
 
         assertThat(messages(violations), contains(
                 "Expected event id to be 32 bytes",
                 "Expected event pubkey to be 32 bytes",
                 "Expected event kind to be between 0 and 65535",
                 "Expected event sig to be 64 bytes"));
-        assertThat(violations.getFirst(), is(new Nip01Validator.Violation("Expected event id to be 32 bytes", null, null, "ab")));
+        assertThat(violations.getFirst(), is(new NostrViolation("Expected event id to be 32 bytes", null, null, "ab")));
     }
 
     @Test
@@ -69,20 +69,20 @@ class Nip01ValidatorTest {
     void itShouldCarryTypeAndEventIdOfEventAndAuthRequests() {
         Event event = validEvent().setSig(ByteString.EMPTY).build();
 
-        Nip01Validator.Violation eventViolation = Nip01Validator.validate(Request.newBuilder()
+        NostrViolation eventViolation = Nip01Validator.validate(Request.newBuilder()
                 .setEvent(EventRequest.newBuilder().setEvent(event))
                 .build()).getFirst();
-        assertThat(eventViolation, is(new Nip01Validator.Violation("Expected event sig to be 64 bytes", "EVENT", null, ID_HEX)));
+        assertThat(eventViolation, is(new NostrViolation("Expected event sig to be 64 bytes", "EVENT", null, ID_HEX)));
 
-        Nip01Validator.Violation authViolation = Nip01Validator.validate(Request.newBuilder()
+        NostrViolation authViolation = Nip01Validator.validate(Request.newBuilder()
                 .setAuth(AuthRequest.newBuilder().setEvent(event))
                 .build()).getFirst();
-        assertThat(authViolation, is(new Nip01Validator.Violation("Expected event sig to be 64 bytes", "AUTH", null, ID_HEX)));
+        assertThat(authViolation, is(new NostrViolation("Expected event sig to be 64 bytes", "AUTH", null, ID_HEX)));
     }
 
     @Test
     void itShouldOmitEmptyEventId() {
-        Nip01Validator.Violation violation = Nip01Validator.validate(validEvent().clearId().build()).getFirst();
+        NostrViolation violation = Nip01Validator.validate(validEvent().clearId().build()).getFirst();
 
         assertThat(violation.eventId(), is((String) null));
     }
@@ -116,14 +116,14 @@ class Nip01ValidatorTest {
                                 .setKinds(KindList.newBuilder().addValues(1).addValues(65536).addValues(-1))))
                 .build();
 
-        List<Nip01Validator.Violation> violations = Nip01Validator.validate(request);
+        List<NostrViolation> violations = Nip01Validator.validate(request);
 
         assertThat(messages(violations), contains(
                 "Expected 'ids[1]' of filter 0 to be 32 bytes",
                 "Expected 'authors[0]' of filter 1 to be 32 bytes",
                 "Expected 'kinds[1]' of filter 1 to be between 0 and 65535",
                 "Expected 'kinds[2]' of filter 1 to be between 0 and 65535"));
-        for (Nip01Validator.Violation violation : violations) {
+        for (NostrViolation violation : violations) {
             assertThat(violation.type(), is("REQ"));
             assertThat(violation.subscriptionId(), is("sub"));
             assertThat(violation.eventId(), is((String) null));
@@ -153,11 +153,11 @@ class Nip01ValidatorTest {
 
     @Test
     void itShouldReportInvalidSubscriptionIdOfClose() {
-        Nip01Validator.Violation violation = Nip01Validator.validate(Request.newBuilder()
+        NostrViolation violation = Nip01Validator.validate(Request.newBuilder()
                 .setClose(CloseRequest.newBuilder().setId(""))
                 .build()).getFirst();
 
-        assertThat(violation, is(new Nip01Validator.Violation(
+        assertThat(violation, is(new NostrViolation(
                 "Expected subscription id to be 1 to 64 characters", "CLOSE", "", null)));
     }
 

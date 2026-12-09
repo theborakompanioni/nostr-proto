@@ -26,14 +26,17 @@ import java.util.List;
  * <p>Values of tag filters (e.g. {@code #e} and {@code #p}) are not checked, as accepting them is
  * a matter of relay policy; neither are signatures.
  *
+ * <p>The rules are available as {@link NostrValidator}s, which can be combined with additional
+ * rules, e.g. relay policy:
+ *
  * <pre>{@code
- * Request request = JsonReader.fromJson(json, Request.newBuilder());
- * List<Nip01Validator.Violation> violations = Nip01Validator.validate(request);
- * if (!violations.isEmpty()) {
- *     throw violations.getFirst().toException();
- * }
+ * NostrValidator<Request> validator = Nip01Validator.requests().and(myRelayPolicy);
+ *
+ * List<NostrViolation> violations = validator.validate(request);
+ * Request valid = validator.requireValid(request); // throws InvalidMessageException
  * }</pre>
  *
+ * @see NostrValidator
  * @see <a href="https://github.com/nostr-protocol/nips/blob/7b2b4633a305db26e8356bb5454a6c190ad6083e/01.md">NIP-01</a>
  */
 public final class Nip01Validator {
@@ -43,110 +46,109 @@ public final class Nip01Validator {
     private static final int SIG_LENGTH = 64;
     private static final long MAX_KIND = 65535;
 
+    private static final NostrValidator<Request> REQUESTS = Nip01Validator::validateRequest;
+    private static final NostrValidator<Event> EVENTS = event -> validateEvent(event, null);
+
     private Nip01Validator() {
         throw new UnsupportedOperationException();
     }
 
     /**
-     * A violation of NIP-01.
+     * Returns the NIP-01 rules for client messages, including the rules for the events of
+     * {@code EVENT} and {@code AUTH} messages.
      *
-     * @param message        a short message that is safe to send back to a client
-     * @param type           the message type (e.g. {@code REQ}), or {@code null} if an event was validated on its own
-     * @param subscriptionId the subscription id of the message, or {@code null} if it has none
-     * @param eventId        the event id as lowercase hex, or {@code null} if there is no event
+     * @return the validator
      */
-    public record Violation(String message, String type, String subscriptionId, String eventId) {
-
-        /**
-         * Returns an exception for this violation, carrying its context.
-         *
-         * @return the exception
-         */
-        public InvalidMessageException toException() {
-            return new InvalidMessageException(message, type, subscriptionId, eventId, null);
-        }
+    public static NostrValidator<Request> requests() {
+        return REQUESTS;
     }
 
     /**
-     * Validates a client message.
+     * Returns the NIP-01 rules for events; the signature is not verified.
+     *
+     * @return the validator
+     */
+    public static NostrValidator<Event> events() {
+        return EVENTS;
+    }
+
+    /**
+     * Validates a client message; shortcut for {@code requests().validate(request)}.
      *
      * @param request the message to validate
      * @return the violations, empty if the message is valid
      */
-    public static List<Violation> validate(Request request) {
-        List<Violation> violations = new ArrayList<>();
-        switch (request.getKindCase()) {
-            case EVENT -> validate(request.getEvent().getEvent(), "EVENT", violations);
-            case AUTH -> validate(request.getAuth().getEvent(), "AUTH", violations);
-            case REQ -> validate("REQ", request.getReq().getId(), request.getReq().getFiltersList(), violations);
-            case COUNT -> validate("COUNT", request.getCount().getId(), request.getCount().getFiltersList(), violations);
-            case CLOSE -> validate("CLOSE", request.getClose().getId(), List.of(), violations);
-            case KIND_NOT_SET -> violations.add(new Violation("Missing message type", null, null, null));
-        }
-        return List.copyOf(violations);
+    public static List<NostrViolation> validate(Request request) {
+        return REQUESTS.validate(request);
     }
 
     /**
-     * Validates an event; the signature is not verified.
+     * Validates an event; shortcut for {@code events().validate(event)}.
      *
      * @param event the event to validate
      * @return the violations, empty if the event is valid
      */
-    public static List<Violation> validate(Event event) {
-        List<Violation> violations = new ArrayList<>();
-        validate(event, null, violations);
-        return List.copyOf(violations);
+    public static List<NostrViolation> validate(Event event) {
+        return EVENTS.validate(event);
     }
 
     /**
-     * Validates a client message and returns it if it is valid.
+     * Validates a client message and returns it if it is valid; shortcut for
+     * {@code requests().requireValid(request)}.
      *
      * @param request the message to validate
      * @return the given message
      * @throws InvalidMessageException for the first violation
      */
     public static Request requireValid(Request request) {
-        List<Violation> violations = validate(request);
-        if (!violations.isEmpty()) {
-            throw violations.getFirst().toException();
-        }
-        return request;
+        return REQUESTS.requireValid(request);
     }
 
     /**
-     * Validates an event and returns it if it is valid; the signature is not verified.
+     * Validates an event and returns it if it is valid; shortcut for
+     * {@code events().requireValid(event)}.
      *
      * @param event the event to validate
      * @return the given event
      * @throws InvalidMessageException for the first violation
      */
     public static Event requireValid(Event event) {
-        List<Violation> violations = validate(event);
-        if (!violations.isEmpty()) {
-            throw violations.getFirst().toException();
-        }
-        return event;
+        return EVENTS.requireValid(event);
     }
 
-    private static void validate(Event event, String type, List<Violation> violations) {
+    private static List<NostrViolation> validateRequest(Request request) {
+        return switch (request.getKindCase()) {
+            case EVENT -> validateEvent(request.getEvent().getEvent(), "EVENT");
+            case AUTH -> validateEvent(request.getAuth().getEvent(), "AUTH");
+            case REQ -> validateSubscription("REQ", request.getReq().getId(), request.getReq().getFiltersList());
+            case COUNT -> validateSubscription("COUNT", request.getCount().getId(), request.getCount().getFiltersList());
+            case CLOSE -> validateSubscription("CLOSE", request.getClose().getId(), List.of());
+            case KIND_NOT_SET -> List.of(new NostrViolation("Missing message type", null, null, null));
+        };
+    }
+
+    private static List<NostrViolation> validateEvent(Event event, String type) {
+        List<NostrViolation> violations = new ArrayList<>();
         String eventId = event.getId().isEmpty() ? null : HexFormat.of().formatHex(event.getId().toByteArray());
         if (event.getId().size() != ID_LENGTH) {
-            violations.add(new Violation("Expected event id to be 32 bytes", type, null, eventId));
+            violations.add(new NostrViolation("Expected event id to be 32 bytes", type, null, eventId));
         }
         if (event.getPubkey().size() != ID_LENGTH) {
-            violations.add(new Violation("Expected event pubkey to be 32 bytes", type, null, eventId));
+            violations.add(new NostrViolation("Expected event pubkey to be 32 bytes", type, null, eventId));
         }
         if (Integer.toUnsignedLong(event.getKind()) > MAX_KIND) {
-            violations.add(new Violation("Expected event kind to be between 0 and 65535", type, null, eventId));
+            violations.add(new NostrViolation("Expected event kind to be between 0 and 65535", type, null, eventId));
         }
         if (event.getSig().size() != SIG_LENGTH) {
-            violations.add(new Violation("Expected event sig to be 64 bytes", type, null, eventId));
+            violations.add(new NostrViolation("Expected event sig to be 64 bytes", type, null, eventId));
         }
+        return List.copyOf(violations);
     }
 
-    private static void validate(String type, String subscriptionId, List<Filter> filters, List<Violation> violations) {
+    private static List<NostrViolation> validateSubscription(String type, String subscriptionId, List<Filter> filters) {
+        List<NostrViolation> violations = new ArrayList<>();
         if (subscriptionId.isEmpty() || subscriptionId.length() > MAX_SUBSCRIPTION_ID_LENGTH) {
-            violations.add(new Violation("Expected subscription id to be 1 to 64 characters", type, subscriptionId, null));
+            violations.add(new NostrViolation("Expected subscription id to be 1 to 64 characters", type, subscriptionId, null));
         }
         for (int i = 0; i < filters.size(); i++) {
             Filter filter = filters.get(i);
@@ -155,19 +157,20 @@ public final class Nip01Validator {
             List<Integer> kinds = filter.getKinds().getValuesList();
             for (int j = 0; j < kinds.size(); j++) {
                 if (Integer.toUnsignedLong(kinds.get(j)) > MAX_KIND) {
-                    violations.add(new Violation("Expected 'kinds[%d]' of filter %d to be between 0 and 65535".formatted(j, i),
+                    violations.add(new NostrViolation("Expected 'kinds[%d]' of filter %d to be between 0 and 65535".formatted(j, i),
                             type, subscriptionId, null));
                 }
             }
         }
+        return List.copyOf(violations);
     }
 
     private static void validateIds(IdList ids, String name, int filterIndex, String type, String subscriptionId,
-                                    List<Violation> violations) {
+                                    List<NostrViolation> violations) {
         List<ByteString> values = ids.getValuesList();
         for (int j = 0; j < values.size(); j++) {
             if (values.get(j).size() != ID_LENGTH) {
-                violations.add(new Violation("Expected '%s[%d]' of filter %d to be 32 bytes".formatted(name, j, filterIndex),
+                violations.add(new NostrViolation("Expected '%s[%d]' of filter %d to be 32 bytes".formatted(name, j, filterIndex),
                         type, subscriptionId, null));
             }
         }

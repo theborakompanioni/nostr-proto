@@ -95,7 +95,7 @@ class JsonSubscriptionIdTest {
     @ValueSource(strings = {"", "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"})
     void itShouldReportInvalidSubscriptionIdWhenValidating(String id) {
         for (Function<String, Request> request : REQUESTS) {
-            List<Nip01Validator.Violation> violations = Nip01Validator.validate(request.apply(id));
+            List<NostrViolation> violations = Nip01Validator.validate(request.apply(id));
             assertThat(violations.size(), is(1));
             assertThat(violations.getFirst().message(), is("Expected subscription id to be 1 to 64 characters"));
             assertThat(violations.getFirst().subscriptionId(), is(id));

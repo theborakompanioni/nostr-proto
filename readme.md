@@ -168,6 +168,23 @@ try {
 
 `Nip01Validator.validate(request)` returns all violations instead of throwing.
 
+The NIP-01 rules are a `NostrValidator`, so additional rules (e.g. relay policy) can be added
+with `and`:
+
+```java
+import org.tbk.nostr.proto.json.NostrValidator;
+import org.tbk.nostr.proto.json.NostrViolation;
+
+NostrValidator<Request> maxTenFilters = request -> request.getReq().getFiltersCount() > 10
+        ? List.of(new NostrViolation("Too many filters", "REQ", request.getReq().getId(), null))
+        : List.of();
+
+NostrValidator<Request> validator = Nip01Validator.requests().and(maxTenFilters);
+Request valid = validator.requireValid(request);
+```
+
+`Nip01Validator.events()` provides the rules for events on their own.
+
 ### Jackson
 
 The `jackson-datatype-nostr` module registers (de)serializers for `Event`, `Request`, `Response`, and `ProfileMetadata`.
