@@ -44,7 +44,8 @@ final class Json {
             .with(JSON.Feature.PRETTY_PRINT_OUTPUT);
 
     /**
-     * Parses a JSON value; {@code null} input, malformed JSON and trailing content are rejected.
+     * Parses a JSON value; {@code null} input, malformed JSON and trailing content after an array
+     * or object are rejected (see {@link #assertNoTrailingContent(String)}).
      *
      * @throws InvalidMessageException if the input is not a single JSON value
      */
@@ -208,7 +209,9 @@ final class Json {
     }
 
     /**
-     * Rejects content after the first JSON value, except whitespace.
+     * Rejects content after the first JSON value, except whitespace. Only arrays and objects are
+     * checked; a top-level scalar (e.g. {@code 1 2}) passes, so callers must require an array or
+     * object.
      *
      * @throws InvalidMessageException if there is trailing content
      */
@@ -447,8 +450,9 @@ final class Json {
             case BigDecimal d -> {
                 BigDecimal stripped = d.stripTrailingZeros();
                 // reject fractions and more than 20 integer digits (beyond uint64) before converting,
-                // so that values like 1e1000000000 are not expanded
-                if (stripped.scale() > 0 || stripped.precision() - stripped.scale() > 20) {
+                // so that values like 1e1000000000 are not expanded; computed as long, as the
+                // difference overflows int for exponents near Integer.MAX_VALUE
+                if (stripped.scale() > 0 || (long) stripped.precision() - stripped.scale() > 20) {
                     yield null;
                 }
                 yield stripped.toBigIntegerExact();

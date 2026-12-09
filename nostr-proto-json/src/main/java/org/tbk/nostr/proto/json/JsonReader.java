@@ -124,6 +124,12 @@ public final class JsonReader {
      * @throws InvalidMessageException if a property has an invalid value
      */
     public static Event.Builder fromJsonPartial(String val, Event.Builder event) {
-        return Json.eventFromMapPartial(Json.mapFrom(val, "event"), event);
+        Map<String, Object> map = Json.asJsonObject(Json.parseFirstValue(val), "event");
+        try {
+            Json.assertNoTrailingContent(val);
+            return Json.eventFromMapPartial(map, event);
+        } catch (InvalidMessageException e) {
+            throw e.withContext(null, null, Json.eventIdOrNull(map));
+        }
     }
 }

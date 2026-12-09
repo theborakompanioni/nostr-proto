@@ -10,7 +10,9 @@ import java.util.Optional;
  * <p>The message is short and contains no input beyond a short excerpt, so it is safe to send
  * back to a client. Where it could be read, the exception carries the message type as sent, the
  * subscription id (if the message type has one) and the event id; what to do with them is up to
- * the caller.
+ * the caller. Unlike the message, these values are untrusted input of any length (e.g. a
+ * subscription id longer than 64 characters), so callers should bound them before logging or
+ * sending them.
  *
  * <pre>{@code
  * try {

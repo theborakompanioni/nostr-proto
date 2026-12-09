@@ -164,7 +164,7 @@ class JsonReaderStructureTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"1.5", "10.0000000000000001", "1e-3", "-1.0", "1e1000000000", "1e-1000000000", "1.8446744073709551616e19"})
+    @ValueSource(strings = {"1.5", "10.0000000000000001", "1e-3", "-1.0", "1e1000000000", "1e-1000000000", "1e2147483647", "10e2147483646", "1.8446744073709551616e19"})
     void itShouldFailToReadNonIntegralOrOutOfRangeFloats(String number) {
         for (String property : new String[]{"since", "until", "limit"}) {
             InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":%s}]".formatted(property, number));
@@ -172,6 +172,27 @@ class JsonReaderStructureTest {
         }
         InvalidMessageException kinds = readRequestFailing("[\"REQ\",\"sub\",{\"kinds\":[%s]}]".formatted(number));
         assertThat(kinds.getMessage(), is("Expected property 'kinds' to be an unsigned 32-bit integer"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1e2147483647", "10e2147483646", "1e-2147483648", "1e2147483648"})
+    void itShouldFailCleanlyOnExtremeExponents(String number) {
+        // the difference of precision and scale must not overflow
+        for (String json : new String[]{
+                "[\"REQ\",\"sub\",{\"limit\":%s}]".formatted(number),
+                "[\"REQ\",\"sub\",{\"kinds\":[%s]}]".formatted(number)}) {
+            readRequestFailing(json);
+        }
+        readResponseFailing("[\"COUNT\",\"sub\",{\"count\":%s}]".formatted(number));
+        assertThrows(InvalidMessageException.class,
+                () -> JsonReader.fromJson(event("\"00\"", "[]").replace("\"created_at\":1", "\"created_at\":" + number), Event.newBuilder()));
+    }
+
+    @Test
+    void itShouldFailCleanlyOnDeepNesting() {
+        String json = "[".repeat(100_000) + "]".repeat(100_000);
+
+        assertThat(readRequestFailing(json).getMessage(), is("Invalid JSON"));
     }
 
     @Test
@@ -382,6 +403,30 @@ class JsonReaderStructureTest {
     }
 
     @Test
+    void itShouldCarryEventIdWhenReadingPartialEvent() {
+        InvalidMessageException trailing = assertThrows(InvalidMessageException.class,
+                () -> JsonReader.fromJsonPartial("{\"id\":\"%s\"} x".formatted(EVENT_ID), Event.newBuilder()));
+        assertThat(trailing.getMessage(), is("Unexpected trailing content"));
+        assertThat(trailing.getEventId(), is(Optional.of(EVENT_ID)));
+
+        InvalidMessageException invalid = assertThrows(InvalidMessageException.class,
+                () -> JsonReader.fromJsonPartial("{\"id\":\"%s\",\"kind\":\"1\"}".formatted(EVENT_ID), Event.newBuilder()));
+        assertThat(invalid.getMessage(), is("Expected property 'kind' to be an unsigned 32-bit integer"));
+        assertThat(invalid.getEventId(), is(Optional.of(EVENT_ID)));
+    }
+
+    @Test
+    void itShouldCarryUnboundedContextValues() {
+        // the message is bounded, the context values are input as sent
+        String subscriptionId = "x".repeat(10_000);
+
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"%s\",1]".formatted(subscriptionId));
+
+        assertThat(e.getMessage(), is("Expected filter to be a JSON object"));
+        assertThat(e.getSubscriptionId(), is(Optional.of(subscriptionId)));
+    }
+
+    @Test
     void itShouldCarryEventIdWhenReadingEvent() {
         InvalidMessageException e = assertThrows(InvalidMessageException.class,
                 () -> JsonReader.fromJson(event("\"" + EVENT_ID + "\"", "[[1]]"), Event.newBuilder()));
@@ -396,5 +441,95 @@ class JsonReaderStructureTest {
                 () -> JsonReader.fromJson("[1]", Request.newBuilder()));
 
         assertThat(e instanceof InvalidMessageException, is(true));
+    }
+
+    // --- further cases
+
+    @Test
+    void itShouldAbbreviateLongTagFilterNamesInErrors() {
+        String name = "#" + "x".repeat(1000);
+
+        InvalidMessageException e = readRequestFailing("[\"REQ\",\"sub\",{\"%s\":1}]".formatted(name));
+
+        assertThat(e.getMessage(), is("Expected property '%s...' to be an array".formatted(name.substring(0, 32))));
+    }
+
+    @Test
+    void itShouldIgnoreTagFilterWithoutName() {
+        Filter filter = JsonReader.fromJson("[\"REQ\",\"sub\",{\"#\":[\"a\"],\"kinds\":[1]}]", Request.newBuilder())
+                .getReq().getFilters(0);
+
+        assertThat(filter, is(Filter.newBuilder().setKinds(KindList.newBuilder().addValues(1)).build()));
+    }
+
+    @Test
+    void itShouldRemoveDuplicateIdsByValue() {
+        // "AB" and "ab" are the same id
+        Filter filter = JsonReader.fromJson("[\"REQ\",\"sub\",{\"ids\":[\"AB\",\"ab\"]}]", Request.newBuilder())
+                .getReq().getFilters(0);
+
+        assertThat(filter.getIds().getValuesList(), is(java.util.List.of(ByteString.fromHex("ab"))));
+    }
+
+    @Test
+    void itShouldReportMissingEventIdOfOkResponse() {
+        InvalidMessageException e = readResponseFailing("[\"OK\"]");
+
+        assertThat(e.getMessage(), is("Missing event id"));
+        assertThat(e.getType(), is(Optional.of("OK")));
+        assertThat(e.getEventId(), is(Optional.empty()));
+    }
+
+    @Test
+    void itShouldReadCountResultTypes() {
+        Response nullApproximate = JsonReader.fromJson("[\"COUNT\",\"sub\",{\"count\":1,\"approximate\":null}]", Response.newBuilder());
+        assertThat(nullApproximate.getCount().getResult().getApproximate(), is(false));
+
+        Response approximate = JsonReader.fromJson("[\"COUNT\",\"sub\",{\"count\":1.0,\"approximate\":true}]", Response.newBuilder());
+        assertThat(approximate.getCount().getResult(), is(CountResult.newBuilder().setCount(1).setApproximate(true).build()));
+
+        InvalidMessageException hll = readResponseFailing("[\"COUNT\",\"sub\",{\"count\":1,\"hll\":\"xyz\"}]");
+        assertThat(hll.getMessage(), is("Expected property 'hll' to be a hex string"));
+        assertThat(hll.getSubscriptionId(), is(Optional.of("sub")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "true", "[]"})
+    void itShouldFailToReadPartialEventWithNonStringProperties(String value) {
+        for (String property : new String[]{"id", "pubkey", "content", "sig"}) {
+            String json = "{\"%s\":%s}".formatted(property, value);
+
+            InvalidMessageException e = assertThrows(InvalidMessageException.class,
+                    () -> JsonReader.fromJsonPartial(json, Event.newBuilder()), json);
+
+            assertThat(e.getMessage().startsWith("Expected property '%s' to be a".formatted(property)), is(true));
+        }
+    }
+
+    @Test
+    void itShouldFailToReadNonObjectProfileMetadata() {
+        InvalidMessageException e = assertThrows(InvalidMessageException.class,
+                () -> JsonReader.fromJson("[]", ProfileMetadata.newBuilder()));
+
+        assertThat(e.getMessage(), is("Expected profile metadata to be a JSON object"));
+    }
+
+    @Test
+    void itShouldAppendTagsWhenReadingCompleteEventIntoBuilder() {
+        Event.Builder builder = Event.newBuilder().addTags(TagValue.newBuilder().setName("t").addValues("existing"));
+
+        Event event = JsonReader.fromJson(event("\"00\"", "[[\"e\",\"new\"]]"), builder);
+
+        assertThat(event.getTagsList(), is(java.util.List.of(
+                TagValue.newBuilder().setName("t").addValues("existing").build(),
+                TagValue.newBuilder().setName("e").addValues("new").build())));
+    }
+
+    @Test
+    void itShouldNotCheckTrailingContentWithinStrings() {
+        // brackets and escaped quotes inside strings do not end the message
+        Request request = JsonReader.fromJson("[\"NEG-OPEN\",\"]\\\"]\"] ", Request.newBuilder());
+
+        assertThat(request.getUnknown().getJson(), is("[\"NEG-OPEN\",\"]\\\"]\"]"));
     }
 }

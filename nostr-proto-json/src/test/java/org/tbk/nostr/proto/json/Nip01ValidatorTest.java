@@ -290,4 +290,33 @@ class Nip01ValidatorTest {
         assertThat(e.getMessage(), is("Unsupported message type"));
         assertThat(e.getType(), is(Optional.of("NEG-OPEN")));
     }
+
+    @Test
+    void itShouldCountSubscriptionIdLengthInUtf16Units() {
+        // like JavaScript's String.length: a character outside the BMP counts as two
+        Request maxLength = Request.newBuilder().setClose(CloseRequest.newBuilder().setId("😀".repeat(32))).build();
+        Request tooLong = Request.newBuilder().setClose(CloseRequest.newBuilder().setId("😀".repeat(32) + "x")).build();
+
+        assertThat(Nip01Validator.validate(maxLength), is(empty()));
+        assertThat(messages(Nip01Validator.validate(tooLong)), contains("Expected subscription id to be 1 to 64 characters"));
+    }
+
+    @Test
+    void itShouldAcceptKindZero() {
+        assertThat(Nip01Validator.validate(validEvent().setKind(0).build()), is(empty()));
+    }
+
+    @Test
+    void itShouldReportViolationsOfEveryFilter() {
+        Request request = Request.newBuilder()
+                .setCount(CountRequest.newBuilder()
+                        .setId("sub")
+                        .addFilters(Filter.newBuilder().setAuthors(IdList.newBuilder().addValues(ByteString.EMPTY)))
+                        .addFilters(Filter.newBuilder().setAuthors(IdList.newBuilder().addValues(ByteString.EMPTY))))
+                .build();
+
+        assertThat(messages(Nip01Validator.validate(request)), contains(
+                "Expected 'authors[0]' of filter 0 to be 32 bytes",
+                "Expected 'authors[0]' of filter 1 to be 32 bytes"));
+    }
 }

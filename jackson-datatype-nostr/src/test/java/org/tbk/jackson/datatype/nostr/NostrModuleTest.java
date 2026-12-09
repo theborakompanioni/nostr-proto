@@ -227,4 +227,37 @@ class NostrModuleTest {
 
         assertThat(parsedProfileMetadata).isEqualTo(profileMetadata);
     }
+
+    @Test
+    void itShouldRoundTripUnknownRequest() throws IOException {
+        Request request = objectMapper.readValue("[\"NEG-OPEN\",\"sub\",{},\"6100\"]", Request.class);
+
+        assertThat(request.getKindCase()).isEqualTo(Request.KindCase.UNKNOWN);
+        assertThat(request.getUnknown().getType()).isEqualTo("NEG-OPEN");
+        assertThat(JSON.std.anyFrom(request.getUnknown().getJson())).isEqualTo(JSON.std.anyFrom("[\"NEG-OPEN\",\"sub\",{},\"6100\"]"));
+        assertThat(JSON.std.anyFrom(objectMapper.writeValueAsString(request))).isEqualTo(JSON.std.anyFrom(request.getUnknown().getJson()));
+    }
+
+    @Test
+    void itShouldRoundTripUnknownResponse() throws IOException {
+        Response response = objectMapper.readValue("[\"NEG-MSG\",\"sub\",\"6100\"]", Response.class);
+
+        assertThat(response.getKindCase()).isEqualTo(Response.KindCase.UNKNOWN);
+        assertThat(response.getUnknown().getType()).isEqualTo("NEG-MSG");
+        assertThat(JSON.std.anyFrom(objectMapper.writeValueAsString(response))).isEqualTo(JSON.std.anyFrom("[\"NEG-MSG\",\"sub\",\"6100\"]"));
+    }
+
+    @Test
+    void itShouldExposeInvalidMessageExceptionWhenDeserializing() {
+        Throwable e = Assertions.catchThrowable(() -> objectMapper.readValue("[\"REQ\",\"sub\",{\"search\":5}]", Request.class));
+
+        Throwable cause = e;
+        while (cause != null && !(cause instanceof org.tbk.nostr.proto.json.InvalidMessageException)) {
+            cause = cause.getCause();
+        }
+        assertThat(cause).isInstanceOf(org.tbk.nostr.proto.json.InvalidMessageException.class);
+        org.tbk.nostr.proto.json.InvalidMessageException invalid = (org.tbk.nostr.proto.json.InvalidMessageException) cause;
+        assertThat(invalid.getMessage()).isEqualTo("Expected property 'search' to be a string");
+        assertThat(invalid.getSubscriptionId()).contains("sub");
+    }
 }
