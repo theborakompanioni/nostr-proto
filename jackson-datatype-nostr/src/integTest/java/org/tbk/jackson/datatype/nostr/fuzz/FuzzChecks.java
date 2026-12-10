@@ -15,13 +15,13 @@ import java.util.function.BiPredicate;
 import java.util.function.Function;
 
 /**
- * The checks every fuzz test runs on one untrusted input. Any throwable that escapes {@link #check} is
- * a finding: either an unexpected exception of a reader, or an {@link AssertionError} of a check.
- * Messages never include the input (Jazzer saves the input of a finding anyway).
+ * The checks every fuzz test runs on one input; anything that escapes {@link #check} is a finding.
+ * Fuzz tests take raw bytes (so committed inputs are exactly what is read) and decode them as UTF-8,
+ * like WebSocket text frames.
  */
 final class FuzzChecks {
 
-    static final ObjectMapper MAPPER = JsonMapper.builder()
+    private static final ObjectMapper MAPPER = JsonMapper.builder()
             .addModule(new NostrModule())
             .build();
 
@@ -30,10 +30,8 @@ final class FuzzChecks {
     }
 
     /**
-     * Reads the input with {@code read} (contract: a result or {@link InvalidMessageException}) and with
-     * {@link #MAPPER} (agreement: both accept with the {@code same} result, or both reject); an accepted
-     * message must survive writing and reading again (round trip), and the {@code validator}, if given,
-     * must not throw.
+     * Checks that {@code read} returns a message or throws {@link InvalidMessageException}, that Jackson
+     * agrees, that the message survives a round trip, and that the {@code validator} (if any) does not throw.
      */
     static <T extends Message> void check(String input,
                                           Function<String, T> read,
@@ -52,16 +50,15 @@ final class FuzzChecks {
         T jackson = null;
         try {
             jackson = MAPPER.readValue(input, type);
-            if (jackson == null) {
-                // documented difference: Jackson reads the JSON `null` as `null`, JsonReader rejects it
-                assertTrue(MAPPER.readTree(input).isNull(), "Jackson read a value other than JSON null as null");
-                assertTrue(direct == null, "JsonReader accepted JSON null");
-                return;
-            }
         } catch (JacksonException | InvalidMessageException e) {
-            // Jackson's own parser throws JacksonException (e.g. malformed JSON); errors of JsonReader,
-            // which the deserializers delegate to, are thrown as is
+            // JacksonException from Jackson's parser, InvalidMessageException (as is) from JsonReader
             jacksonRejected = true;
+        }
+        if (!jacksonRejected && jackson == null) {
+            // documented difference: Jackson reads the JSON `null` as `null`, JsonReader rejects it
+            assertTrue(MAPPER.readTree(input).isNull(), "Jackson read a value other than JSON null as null");
+            assertTrue(direct == null, "JsonReader accepted JSON null");
+            return;
         }
 
         assertTrue((direct == null) == jacksonRejected, direct == null
@@ -86,8 +83,7 @@ final class FuzzChecks {
     }
 
     /**
-     * Compares requests with {@code equals}, except unknown messages, which are compared by type and JSON
-     * value: Jackson does not keep whitespace and escapes of their text (see README).
+     * Like {@code equals}, but compares unknown messages by JSON value (Jackson does not keep their text).
      */
     static boolean sameRequest(Request a, Request b) {
         if (a.getKindCase() == Request.KindCase.UNKNOWN && b.getKindCase() == Request.KindCase.UNKNOWN) {
@@ -97,7 +93,7 @@ final class FuzzChecks {
     }
 
     /**
-     * Compares responses like {@link #sameRequest(Request, Request)}.
+     * Like {@link #sameRequest(Request, Request)}.
      */
     static boolean sameResponse(Response a, Response b) {
         if (a.getKindCase() == Response.KindCase.UNKNOWN && b.getKindCase() == Response.KindCase.UNKNOWN) {

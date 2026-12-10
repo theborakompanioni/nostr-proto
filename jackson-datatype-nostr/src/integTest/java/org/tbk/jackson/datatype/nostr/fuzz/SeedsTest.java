@@ -21,8 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 
 /**
- * Committed inputs named {@code valid-*} must be read successfully, so that the fuzzer starts from
- * messages that reach deep into the readers (and not from inputs both readers reject early).
+ * Committed inputs named {@code valid-*} must be valid, so that fuzzing starts deep in the readers.
  */
 class SeedsTest {
 

@@ -165,8 +165,9 @@ just fuzz RequestFuzzTest      # 10 minutes
 just fuzz RequestFuzzTest 1m
 ```
 
-Findings are written to `jackson-datatype-nostr/` (`crash-*`, `timeout-*`, ...). Add each as a unit test
-and fix it; if the fix changes what is valid (e.g. a size limit), open an issue instead.
+Findings are written to `jackson-datatype-nostr/` (`crash-*`, `timeout-*`, ...). Add each as a unit test,
+fix it and commit the input next to the others in `src/integTest/resources`. If the fix changes what is
+valid (e.g. a size limit), open an issue instead.
 
 ## License
 

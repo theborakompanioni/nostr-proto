@@ -6,7 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
-- Fuzz the JSON readers with Jazzer (`just fuzz`, see `contributing.md`); committed inputs are replayed by `integrationTest`
+- Fuzz tests for the JSON readers (`just fuzz`, see `contributing.md`)
 
 ## [0.6.0] - 2026-12-09
 ### Breaking

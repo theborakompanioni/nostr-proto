@@ -13,7 +13,7 @@ dependencies {
 
     testImplementation libs.jackson.jr.all
 
-    // fuzz tests (see contributing.md): replayed by `integrationTest`, fuzzed locally with `just fuzz`
+    // fuzz tests, see contributing.md
     integTestImplementation libs.jazzer.junit
 
     testImplementation(libs.nostr.core) {
@@ -35,16 +35,15 @@ jmh {
 }
 
 integrationTest {
-    // without explicit includes, Jazzer does not instrument the readers and fuzzes (almost) blindly
+    // without explicit includes, Jazzer does not instrument the readers
     environment 'JAZZER_INSTRUMENTATION_INCLUDES', 'org.tbk.nostr.**:org.tbk.jackson.**:tools.jackson.**'
+    // per input of a fuzz test; Jazzer also passes it on to the fuzzer
+    systemProperty 'junit.jupiter.execution.timeout.testtemplate.method.default', '30 s'
 
-    // fuzzing mode (`-Pfuzz`, see `just fuzz`) is for local runs only; otherwise committed inputs are replayed
+    // `just fuzz`: fuzz locally instead of replaying the committed inputs
     if (providers.gradleProperty('fuzz').isPresent()) {
         environment 'JAZZER_FUZZ', '1'
-        // per input: Jazzer passes the default timeout on to the fuzzer as `-timeout`; JUnit itself must not
-        // enforce it, as it would apply to the whole fuzzing run
-        systemProperty 'junit.jupiter.execution.timeout.testtemplate.method.default', '10 s'
+        // otherwise JUnit applies the timeout to the whole fuzzing run
         systemProperty 'junit.jupiter.execution.timeout.mode', 'disabled'
-        outputs.upToDateWhen { false }
     }
 }

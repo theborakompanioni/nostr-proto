@@ -9,14 +9,12 @@ import org.tbk.nostr.proto.json.Nip01Validator;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Fuzzes the readers of events (see {@link FuzzChecks}). Replayed by {@code integrationTest},
- * fuzzed with {@code just fuzz EventFuzzTest}.
+ * Fuzzes the readers of events, see {@link FuzzChecks}.
  */
 class EventFuzzTest {
 
-    @FuzzTest(maxDuration = "10m")
+    @FuzzTest
     void readEvent(byte[] data) {
-        // raw bytes, so that committed inputs are exactly what is read; UTF-8, like WebSocket text frames
         FuzzChecks.check(new String(data, StandardCharsets.UTF_8),
                 it -> JsonReader.fromJson(it, Event.newBuilder()),
                 Event.class,

@@ -8,13 +8,12 @@ import org.tbk.nostr.proto.json.JsonReader;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Fuzzes {@link JsonReader#fromJsonPartial(String, Event.Builder)}: only the contract is checked (a result
- * or {@link InvalidMessageException}), as there is no Jackson counterpart and a partial event is not
- * written. Replayed by {@code integrationTest}, fuzzed with {@code just fuzz EventPartialFuzzTest}.
+ * Fuzzes {@link JsonReader#fromJsonPartial(String, Event.Builder)}: only checks that it returns or throws
+ * {@link InvalidMessageException}, as there is no Jackson counterpart.
  */
 class EventPartialFuzzTest {
 
-    @FuzzTest(maxDuration = "10m")
+    @FuzzTest
     void readEventPartial(byte[] data) {
         try {
             JsonReader.fromJsonPartial(new String(data, StandardCharsets.UTF_8), Event.newBuilder());

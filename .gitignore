@@ -98,8 +98,8 @@ tor-working-dir/
 
 ### Jazzer ###
 .cifuzz-corpus/
-# findings of `just fuzz`, to be minimized and moved next to the seeds (see contributing.md)
-crash-*
-timeout-*
-oom-*
-slow-unit-*
+# findings of `just fuzz` (committed inputs live in src/integTest/resources)
+/jackson-datatype-nostr/crash-*
+/jackson-datatype-nostr/timeout-*
+/jackson-datatype-nostr/oom-*
+/jackson-datatype-nostr/slow-unit-*

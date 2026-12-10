@@ -23,33 +23,33 @@ class JsonReaderSizeTest {
     private static final String ID = "a".repeat(64);
     private static final String SIG = "b".repeat(128);
 
-    static String nested(int depth) {
+    private static String nested(int depth) {
         return "[".repeat(depth) + "]".repeat(depth);
     }
 
-    static String event(String tags, String content) {
+    private static String event(String tags, String content) {
         return """
                 {"id":"%s","pubkey":"%s","created_at":1,"kind":1,"tags":%s,"content":"%s","sig":"%s"}"""
                 .formatted(ID, ID, tags, content, SIG);
     }
 
-    static String deepArray() {
+    private static String deepArray() {
         return nested(DEPTH);
     }
 
-    static String deepFilterValue() {
+    private static String deepFilterValue() {
         return "[\"REQ\",\"s\",{\"#e\":" + nested(DEPTH) + "}]";
     }
 
-    static String deepTag() {
+    private static String deepTag() {
         return "[\"EVENT\"," + event("[" + nested(DEPTH) + "]", "") + "]";
     }
 
-    static String longContent() {
+    private static String longContent() {
         return "[\"EVENT\"," + event("[]", "a".repeat(LENGTH)) + "]";
     }
 
-    static String longSubscriptionId() {
+    private static String longSubscriptionId() {
         return "[\"CLOSE\",\"" + "a".repeat(LENGTH) + "\"]";
     }
 

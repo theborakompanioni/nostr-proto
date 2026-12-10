@@ -2,6 +2,7 @@ package org.tbk.jackson.datatype.nostr.fuzz;
 
 import org.junit.jupiter.api.Test;
 import org.tbk.nostr.proto.Request;
+import org.tbk.nostr.proto.UnknownMessage;
 import org.tbk.nostr.proto.json.InvalidMessageException;
 import org.tbk.nostr.proto.json.JsonReader;
 import org.tbk.nostr.proto.json.JsonWriter;
@@ -9,6 +10,7 @@ import org.tbk.nostr.proto.json.Nip01Validator;
 
 import java.util.function.Function;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -60,6 +62,29 @@ class FuzzChecksTest {
         };
         assertThatThrownBy(() -> checkRequest(VALID_REQUEST, alwaysRejects, JsonWriter::toJson))
                 .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void itShouldReportDisagreementWhenOnlyJacksonRejects() {
+        Request valid = READ.apply(VALID_REQUEST);
+        assertThatThrownBy(() -> checkRequest("[", it -> valid, JsonWriter::toJson))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void itShouldReportDifferentResults() {
+        assertThatThrownBy(() -> FuzzChecks.check(VALID_REQUEST, READ, Request.class, JsonWriter::toJson,
+                Nip01Validator.requests(), (a, b) -> false))
+                .isInstanceOf(AssertionError.class);
+    }
+
+    @Test
+    void itShouldTellUnknownMessagesWithDifferentJsonApart() {
+        Request a = Request.newBuilder().setUnknown(UnknownMessage.newBuilder()
+                .setType("NEG-OPEN").setJson("[\"NEG-OPEN\",\"s\",{}]")).build();
+        Request b = Request.newBuilder().setUnknown(UnknownMessage.newBuilder()
+                .setType("NEG-OPEN").setJson("[\"NEG-OPEN\",\"s\",{\"a\":1}]")).build();
+        assertThat(FuzzChecks.sameRequest(a, b)).isFalse();
     }
 
     @Test
