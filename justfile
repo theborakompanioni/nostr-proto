@@ -65,6 +65,11 @@ test-all:
 test-coverage:
     @./gradlew jacocoTestReport jacocoTestCoverageVerification
 
+# fuzz the JSON readers locally (see contributing.md), e.g. `just fuzz RequestFuzzTest` or `just fuzz RequestFuzzTest 1m`
+[group("development")]
+fuzz test duration='10m':
+    @JAZZER_MAX_DURATION={{duration}} ./gradlew :jackson-datatype-nostr:integrationTest -Pfuzz --tests "*.{{test}}" --rerun
+
 # run JMH benchmarks (takes several minutes)
 [group("development")]
 benchmark:

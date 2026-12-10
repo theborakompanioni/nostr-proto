@@ -95,3 +95,11 @@ application-management.port
 *.hprof
 .resourceCache/
 tor-working-dir/
+
+### Jazzer ###
+.cifuzz-corpus/
+# findings of `just fuzz`, to be minimized and moved next to the seeds (see contributing.md)
+crash-*
+timeout-*
+oom-*
+slow-unit-*

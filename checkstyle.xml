@@ -383,7 +383,7 @@
         <!-- Regexp for test files (note assumes checkstyle runs on test files!) -->
         <!-- Ensure only JUnit 5 is used -->
         <module name="RegexpSinglelineJava">
-            <property name="format" value="junit\.(?!jupiter)"/>
+            <property name="format" value="(?&lt;!jazzer\.)junit\.(?!jupiter)"/>
             <property name="ignoreComments" value="true"/>
             <property name="message" value="Use JUnit 5."/>
         </module>

@@ -4,6 +4,7 @@ errorprone = "2.50.0"
 findsecbugs = "1.14.0"
 grpc = "1.85.1"
 jackson = "3.3.0"
+jazzer = "0.30.0"
 jmh = "1.37"
 nostr = "0.6.0"
 protobuf = "4.36.2"
@@ -15,6 +16,7 @@ errorprone-annotations = { module = "com.google.errorprone:error_prone_annotatio
 findsecbugs-plugin = { module = "com.h3xstream.findsecbugs:findsecbugs-plugin", version.ref = "findsecbugs" }
 grpc-protoc-gen-java = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }
 jackson-jr-all = { module = "tools.jackson.jr:jackson-jr-all", version.ref = "jackson" }
 nostr-core = { module = "io.github.theborakompanioni:nostr-core", version.ref = "nostr" }
 nostr-identity = { module = "io.github.theborakompanioni:nostr-identity", version.ref = "nostr" }
