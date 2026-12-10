@@ -172,7 +172,7 @@ For every input, each fuzz test checks that
 (checked by `SeedsTest`). Fuzzing runs locally only:
 
 ```shell script
-just fuzz RequestFuzzTest        # 10 minutes
+just fuzz RequestFuzzTest        # 10 minutes; also ResponseFuzzTest, EventFuzzTest, EventPartialFuzzTest, ProfileMetadataFuzzTest
 just fuzz RequestFuzzTest 1m
 ```
 

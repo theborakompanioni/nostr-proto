@@ -1,6 +1,8 @@
 package org.tbk.jackson.datatype.nostr.fuzz;
 
 import org.junit.jupiter.api.Test;
+import org.tbk.nostr.proto.Event;
+import org.tbk.nostr.proto.ProfileMetadata;
 import org.tbk.nostr.proto.Request;
 import org.tbk.nostr.proto.Response;
 import org.tbk.nostr.proto.json.JsonReader;
@@ -32,6 +34,23 @@ class SeedsTest {
     @Test
     void itShouldReadValidResponseSeeds() throws IOException, URISyntaxException {
         assertValidSeeds("ResponseFuzzTestInputs/readResponse", it -> JsonReader.fromJson(it, Response.newBuilder()));
+    }
+
+    @Test
+    void itShouldReadValidEventSeeds() throws IOException, URISyntaxException {
+        assertValidSeeds("EventFuzzTestInputs/readEvent", it -> JsonReader.fromJson(it, Event.newBuilder()));
+    }
+
+    @Test
+    void itShouldReadValidPartialEventSeeds() throws IOException, URISyntaxException {
+        assertValidSeeds("EventPartialFuzzTestInputs/readEventPartial",
+                it -> JsonReader.fromJsonPartial(it, Event.newBuilder()));
+    }
+
+    @Test
+    void itShouldReadValidProfileMetadataSeeds() throws IOException, URISyntaxException {
+        assertValidSeeds("ProfileMetadataFuzzTestInputs/readProfileMetadata",
+                it -> JsonReader.fromJson(it, ProfileMetadata.newBuilder()));
     }
 
     private static void assertValidSeeds(String directory, Consumer<String> read) throws IOException, URISyntaxException {
