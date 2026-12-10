@@ -2,6 +2,7 @@ package org.tbk.jackson.datatype.nostr.fuzz;
 
 import org.junit.jupiter.api.Test;
 import org.tbk.nostr.proto.Request;
+import org.tbk.nostr.proto.Response;
 import org.tbk.nostr.proto.json.JsonReader;
 
 import java.io.IOException;
@@ -26,6 +27,11 @@ class SeedsTest {
     @Test
     void itShouldReadValidRequestSeeds() throws IOException, URISyntaxException {
         assertValidSeeds("RequestFuzzTestInputs/readRequest", it -> JsonReader.fromJson(it, Request.newBuilder()));
+    }
+
+    @Test
+    void itShouldReadValidResponseSeeds() throws IOException, URISyntaxException {
+        assertValidSeeds("ResponseFuzzTestInputs/readResponse", it -> JsonReader.fromJson(it, Response.newBuilder()));
     }
 
     private static void assertValidSeeds(String directory, Consumer<String> read) throws IOException, URISyntaxException {
