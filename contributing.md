@@ -156,36 +156,17 @@ included in the project:
 
 ## Fuzzing
 
-The JSON readers read untrusted input, so they are fuzzed with [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer)
-(fuzz tests in `jackson-datatype-nostr/src/integTest`, package `org.tbk.jackson.datatype.nostr.fuzz`).
-For every input, each fuzz test checks that
-
-- `JsonReader` returns a message or throws `InvalidMessageException`, nothing else,
-- the Jackson module accepts and rejects the same input, with the same result (except the
-  differences documented in the README),
-- an accepted message is the same after writing and reading it again,
-- `Nip01Validator` does not throw,
-- no input takes longer than 10 seconds.
-
-`./gradlew integrationTest` (and CI) only replays the committed inputs in
-`src/integTest/resources/.../<FuzzTest>Inputs/<method>/`. Inputs named `valid-*` must be valid messages
-(checked by `SeedsTest`). Fuzzing runs locally only:
+The JSON readers are fuzzed with [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer), see
+`jackson-datatype-nostr/src/integTest/.../fuzz`. `integrationTest` replays the committed inputs; fuzzing
+runs locally only:
 
 ```shell script
-just fuzz RequestFuzzTest        # 10 minutes; also ResponseFuzzTest, EventFuzzTest, EventPartialFuzzTest, ProfileMetadataFuzzTest
+just fuzz RequestFuzzTest      # 10 minutes
 just fuzz RequestFuzzTest 1m
 ```
 
-The fuzzer keeps its corpus in `jackson-datatype-nostr/.cifuzz-corpus/` and writes findings to
-`jackson-datatype-nostr/` (`crash-*`, `timeout-*`, ...); both are ignored by git. For each finding:
-
-1. Minimize it and add it as a regular unit test (e.g. `JsonReaderStructureTest`, `NostrModuleTest`).
-2. If it is a bug (a reader breaks its own contract, or the readers disagree on clearly malformed input),
-   fix it in its own commit with a changelog entry, and move the input next to the committed inputs.
-3. If fixing it changes what is valid or needs a limit to be chosen (message size, nesting depth, which
-   reader is right), it is a decision for the maintainers: do not commit the input (the build must stay
-   green), open an issue with the input (or how to generate it) instead.
-4. Do not suppress findings: behavior that is accepted is pinned by a test and noted in the fuzz test.
+Findings are written to `jackson-datatype-nostr/` (`crash-*`, `timeout-*`, ...). Add each as a unit test
+and fix it; if the fix changes what is valid (e.g. a size limit), open an issue instead.
 
 ## License
 
