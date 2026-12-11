@@ -93,7 +93,8 @@ public final class InvalidMessageException extends IllegalArgumentException {
     }
 
     /**
-     * Returns the event id as lowercase hex, if the message has one and it could be read.
+     * Returns the event id, if the message has one and it is a 64-character lowercase hex string, so
+     * that it can be sent back as it is (e.g. in an {@code OK} message).
      *
      * @return the event id
      */

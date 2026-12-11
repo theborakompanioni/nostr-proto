@@ -167,24 +167,18 @@ final class Json {
     }
 
     /**
-     * Returns the value as lowercase hex if it is a hex string, otherwise {@code null}.
+     * Returns the value if it is a 64-character lowercase hex string (e.g. an event id that can be sent
+     * back as it is), otherwise {@code null}.
      */
-    static String hexOrNull(Object value) {
-        if (value instanceof String hex) {
-            try {
-                return HEX.formatHex(HEX.parseHex(hex));
-            } catch (IllegalArgumentException e) {
-                return null;
-            }
-        }
-        return null;
+    static String idOrNull(Object value) {
+        return value instanceof String id && id.length() == 64 && isLowercaseHex(id) ? id : null;
     }
 
     /**
-     * Returns the id of the event if it is a hex string, otherwise {@code null}.
+     * Returns the id of the event if it is a 64-character lowercase hex string, otherwise {@code null}.
      */
     static String eventIdOrNull(Object event) {
-        return event instanceof Map<?, ?> map ? hexOrNull(map.get(eventIdField.getJsonName())) : null;
+        return event instanceof Map<?, ?> map ? idOrNull(map.get(eventIdField.getJsonName())) : null;
     }
 
     /**
@@ -200,19 +194,29 @@ final class Json {
     }
 
     /**
-     * Returns the bytes of a hex string; its length is not checked.
+     * Returns the bytes of a lowercase hex string (as NIP-01 requires: the case cannot be told from the
+     * bytes); its length is not checked.
      *
-     * @throws InvalidMessageException if the value is not a hex string
+     * @throws InvalidMessageException if the value is not a lowercase hex string
      */
     static ByteString hexFrom(Object value, String description) {
-        if (value instanceof String hex) {
-            try {
-                return ByteString.copyFrom(HEX.parseHex(hex));
-            } catch (IllegalArgumentException e) {
-                // fall through
+        if (value instanceof String hex && isLowercaseHex(hex)) {
+            return ByteString.copyFrom(HEX.parseHex(hex));
+        }
+        throw new InvalidMessageException("Expected %s to be a lowercase hex string".formatted(description));
+    }
+
+    private static boolean isLowercaseHex(String value) {
+        if (value.length() % 2 != 0) {
+            return false;
+        }
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if ((c < '0' || c > '9') && (c < 'a' || c > 'f')) {
+                return false;
             }
         }
-        throw new InvalidMessageException("Expected %s to be a hex string".formatted(description));
+        return true;
     }
 
     static Map<String, Object> asJsonObject(Object value, String description) {
