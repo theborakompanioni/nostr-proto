@@ -296,7 +296,8 @@ class Nip01ValidatorTest {
 
         assertThat(e.getMessage(), is("Expected event id to be 32 bytes"));
         assertThat(e.getType(), is(Optional.of("OK")));
-        assertThat(e.getEventId(), is(Optional.of("ab")));
+        // cannot be sent back as is
+        assertThat(e.getEventId(), is(Optional.empty()));
 
         assertThat(Nip01Validator.validate(Response.newBuilder().setOk(OkResponse.getDefaultInstance()).build()), contains(
                 new NostrViolation("Expected event id to be 32 bytes", "event_id", "OK", null, null)));

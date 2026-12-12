@@ -63,14 +63,14 @@ public final class InvalidMessageException extends IllegalArgumentException {
      * @param message        the client-safe error message
      * @param type           the message type (e.g. {@code REQ}), or {@code null}
      * @param subscriptionId the subscription id, or {@code null}
-     * @param eventId        the event id as lowercase hex, or {@code null}
+     * @param eventId        the event id, or {@code null}; ignored unless a 64-character lowercase hex string
      * @param cause          the cause, or {@code null}
      */
     public InvalidMessageException(String message, String type, String subscriptionId, String eventId, Throwable cause) {
         super(message, cause);
         this.type = type;
         this.subscriptionId = subscriptionId;
-        this.eventId = eventId;
+        this.eventId = Json.idOrNull(eventId);
     }
 
     /**
