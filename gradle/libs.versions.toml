@@ -9,7 +9,7 @@ jmh = "1.37"
 nostr = "0.6.0"
 protobuf = "4.36.2"
 protobufGradle = "0.10.1"
-springBoot = "4.2.0"
+springBoot = "4.2.1"
 
 [libraries]
 errorprone-annotations = { module = "com.google.errorprone:error_prone_annotations", version.ref = "errorprone" }
