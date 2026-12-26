@@ -12,6 +12,8 @@ import static org.hamcrest.Matchers.sameInstance;
 
 class InvalidMessageExceptionTest {
 
+    private static final String ID = "ab".repeat(32);
+
     @Test
     void itShouldHaveNoContextByDefault() {
         IllegalStateException cause = new IllegalStateException();
@@ -29,23 +31,31 @@ class InvalidMessageExceptionTest {
     void itShouldAddContext() {
         IllegalStateException cause = new IllegalStateException();
         InvalidMessageException e = new InvalidMessageException("message", cause)
-                .withContext("REQ", "sub", "ab");
+                .withContext("REQ", "sub", ID);
 
         assertThat(e.getMessage(), is("message"));
         assertThat(e.getCause(), is(sameInstance(cause)));
         assertThat(e.getType(), is(Optional.of("REQ")));
         assertThat(e.getSubscriptionId(), is(Optional.of("sub")));
-        assertThat(e.getEventId(), is(Optional.of("ab")));
+        assertThat(e.getEventId(), is(Optional.of(ID)));
     }
 
     @Test
     void itShouldKeepExistingContext() {
-        InvalidMessageException e = new InvalidMessageException("message", "EVENT", "sub", "ab", null)
-                .withContext("REQ", "other", "cd");
+        InvalidMessageException e = new InvalidMessageException("message", "EVENT", "sub", ID, null)
+                .withContext("REQ", "other", "cd".repeat(32));
 
         assertThat(e.getType(), is(Optional.of("EVENT")));
         assertThat(e.getSubscriptionId(), is(Optional.of("sub")));
-        assertThat(e.getEventId(), is(Optional.of("ab")));
+        assertThat(e.getEventId(), is(Optional.of(ID)));
+    }
+
+    @Test
+    void itShouldOnlyExposeEventIdsThatCanBeSentBack() {
+        for (String eventId : new String[]{"ab", ID.toUpperCase(), ID + "00", "zz".repeat(32), ""}) {
+            assertThat(eventId, new InvalidMessageException("message", "EVENT", null, eventId, null).getEventId(), is(Optional.empty()));
+            assertThat(eventId, new InvalidMessageException("message").withContext("EVENT", null, eventId).getEventId(), is(Optional.empty()));
+        }
     }
 
     @Test

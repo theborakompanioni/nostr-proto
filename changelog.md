@@ -5,6 +5,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+### Breaking
+- Read hex only in lowercase, as NIP-01 requires (e.g. `"AB"` is rejected): ids, pubkeys and signatures of events,
+  `ids` and `authors` of filters, the event id of `OK` messages and the `hll` of `COUNT` messages
+- `InvalidMessageException#getEventId` returns the event id only if it is a 64-character lowercase hex string, so
+  that it can be sent back as it is (it returned any hex id, lowercased)
+
 ### Added
 - Fuzz tests for the JSON readers (`just fuzz`, see `contributing.md`)
 

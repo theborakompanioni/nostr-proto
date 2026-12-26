@@ -85,7 +85,7 @@ final class JsonResponseReader {
             throw switch (type) {
                 case "EVENT" -> e.withContext(type, Json.stringElementOrNull(message, 1),
                         message.size() > 2 ? Json.eventIdOrNull(message.get(2)) : null);
-                case "OK" -> e.withContext(type, null, message.size() > 1 ? Json.hexOrNull(message.get(1)) : null);
+                case "OK" -> e.withContext(type, null, message.size() > 1 ? Json.idOrNull(message.get(1)) : null);
                 case "EOSE", "CLOSED", "COUNT" -> e.withContext(type, Json.stringElementOrNull(message, 1), null);
                 default -> e.withContext(type, null, null);
             };

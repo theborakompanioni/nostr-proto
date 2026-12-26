@@ -102,11 +102,11 @@ class JsonReaderStructureTest {
         assertThat(e.getSubscriptionId(), is(Optional.of("sub")));
     }
 
-    // --- hex: decoded, length not checked
+    // --- hex: lowercase (the case cannot be told from the bytes), length not checked
 
     @Test
     void itShouldReadHexOfAnyLength() {
-        Request request = JsonReader.fromJson("[\"REQ\",\"sub\",{\"ids\":[\"ab\",\"\"],\"authors\":[\"AB\"]}]", Request.newBuilder());
+        Request request = JsonReader.fromJson("[\"REQ\",\"sub\",{\"ids\":[\"ab\",\"\"],\"authors\":[\"ab\"]}]", Request.newBuilder());
 
         Filter filter = request.getReq().getFilters(0);
         assertThat(filter.getIds().getValuesList(), is(java.util.List.of(ByteString.fromHex("ab"), ByteString.EMPTY)));
@@ -117,18 +117,18 @@ class JsonReaderStructureTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"xyz", "abc", "0x00", " ab"})
+    @ValueSource(strings = {"xyz", "abc", "0x00", " ab", "AB", "aB"})
     void itShouldFailToReadInvalidHex(String hex) {
         InvalidMessageException ids = readRequestFailing("[\"REQ\",\"sub\",{\"ids\":[\"%s\"]}]".formatted(hex));
-        assertThat(ids.getMessage(), is("Expected 'ids[0]' to be a hex string"));
+        assertThat(ids.getMessage(), is("Expected 'ids[0]' to be a lowercase hex string"));
 
         InvalidMessageException id = assertThrows(InvalidMessageException.class,
                 () -> JsonReader.fromJson(event("\"%s\"".formatted(hex), "[]"), Event.newBuilder()));
-        assertThat(id.getMessage(), is("Expected property 'id' to be a hex string"));
+        assertThat(id.getMessage(), is("Expected property 'id' to be a lowercase hex string"));
         assertThat(id.getEventId(), is(Optional.empty()));
 
         InvalidMessageException ok = readResponseFailing("[\"OK\",\"%s\",true,\"\"]".formatted(hex));
-        assertThat(ok.getMessage(), is("Expected event id to be a hex string"));
+        assertThat(ok.getMessage(), is("Expected event id to be a lowercase hex string"));
         assertThat(ok.getEventId(), is(Optional.empty()));
     }
 
@@ -305,6 +305,35 @@ class JsonReaderStructureTest {
     // --- errors
 
     @Test
+    void itShouldFailToReadUppercaseHexOfEvents() {
+        String event = """
+                {"id":"%s","pubkey":"AB","created_at":1,"kind":1,"tags":[],"content":"","sig":"00"}""".formatted(EVENT_ID);
+        InvalidMessageException e = assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson(event, Event.newBuilder()));
+        assertThat(e.getMessage(), is("Expected property 'pubkey' to be a lowercase hex string"));
+        assertThat(e.getEventId(), is(Optional.of(EVENT_ID)));
+    }
+
+    // the event id is exposed only if it can be sent back as it is (e.g. in an OK message)
+    @ParameterizedTest
+    @ValueSource(strings = {"uppercase", "short", "long", "number"})
+    void itShouldNotExposeNonCanonicalEventIds(String kind) {
+        String id = switch (kind) {
+            case "uppercase" -> "\"" + EVENT_ID.toUpperCase() + "\"";
+            case "short" -> "\"ab\"";
+            case "long" -> "\"" + EVENT_ID + "00\"";
+            default -> "1";
+        };
+        String event = event(id, "[[]]");
+
+        assertThat(readRequestFailing("[\"EVENT\",%s]".formatted(event)).getEventId(), is(Optional.empty()));
+        assertThat(readRequestFailing("[\"AUTH\",%s]".formatted(event)).getEventId(), is(Optional.empty()));
+        assertThat(readResponseFailing("[\"EVENT\",\"sub\",%s]".formatted(event)).getEventId(), is(Optional.empty()));
+        assertThat(readResponseFailing("[\"OK\",%s,1,\"\"]".formatted(id)).getEventId(), is(Optional.empty()));
+        assertThat(assertThrows(InvalidMessageException.class, () -> JsonReader.fromJson(event, Event.newBuilder())).getEventId(),
+                is(Optional.empty()));
+    }
+
+    @Test
     void itShouldCarryContextOnTrailingContent() {
         InvalidMessageException req = readRequestFailing("[\"REQ\",\"sub\",{}] x");
         assertThat(req.getMessage(), is("Unexpected trailing content"));
@@ -405,7 +434,7 @@ class JsonReaderStructureTest {
         assertThat(close.getType(), is(Optional.of("CLOSE")));
         assertThat(close.getSubscriptionId(), is(Optional.empty()));
 
-        InvalidMessageException auth = readRequestFailing("[\"AUTH\",%s]".formatted(event("\"" + EVENT_ID.toUpperCase() + "\"", "[[]]")));
+        InvalidMessageException auth = readRequestFailing("[\"AUTH\",%s]".formatted(event("\"" + EVENT_ID + "\"", "[[]]")));
         assertThat(auth.getMessage(), is("Expected 'tags[0]' to contain at least one string"));
         assertThat(auth.getType(), is(Optional.of("AUTH")));
         assertThat(auth.getEventId(), is(Optional.of(EVENT_ID)));
@@ -484,8 +513,7 @@ class JsonReaderStructureTest {
 
     @Test
     void itShouldRemoveDuplicateIdsByValue() {
-        // "AB" and "ab" are the same id
-        Filter filter = JsonReader.fromJson("[\"REQ\",\"sub\",{\"ids\":[\"AB\",\"ab\"]}]", Request.newBuilder())
+        Filter filter = JsonReader.fromJson("[\"REQ\",\"sub\",{\"ids\":[\"ab\",\"ab\"]}]", Request.newBuilder())
                 .getReq().getFilters(0);
 
         assertThat(filter.getIds().getValuesList(), is(java.util.List.of(ByteString.fromHex("ab"))));
@@ -509,7 +537,7 @@ class JsonReaderStructureTest {
         assertThat(approximate.getCount().getResult(), is(CountResult.newBuilder().setCount(1).setApproximate(true).build()));
 
         InvalidMessageException hll = readResponseFailing("[\"COUNT\",\"sub\",{\"count\":1,\"hll\":\"xyz\"}]");
-        assertThat(hll.getMessage(), is("Expected property 'hll' to be a hex string"));
+        assertThat(hll.getMessage(), is("Expected property 'hll' to be a lowercase hex string"));
         assertThat(hll.getSubscriptionId(), is(Optional.of("sub")));
     }
 

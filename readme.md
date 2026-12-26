@@ -156,8 +156,8 @@ messages, e.g. to test relays:
   id or a `REQ` without filters.
 - `JsonReader` checks the **structure** only: the JSON shape and value types must match the model,
   and values are not converted (tag values and `search` must be strings, numbers must be JSON
-  numbers). Hex is decoded, but its length is not checked (`"ab"` is one byte, `"xyz"` is an
-  error). `["REQ","sub"]` without filters is accepted. Numbers may be integral floats (`1.0`,
+  numbers). Hex must be lowercase (the case is lost once decoded), but its length is not checked
+  (`"ab"` is one byte, `"AB"` and `"xyz"` are errors). `["REQ","sub"]` without filters is accepted. Numbers may be integral floats (`1.0`,
   `1e3`), but not `1.5`.
 - `Nip01Validator` checks the **NIP-01** constraints of client messages, relay messages and
   events: subscription ids are 1 to 64 characters, `ids` and `authors` are 32 bytes, `kinds` are
@@ -171,7 +171,8 @@ contains no input. Where it could be read, the exception carries:
 
 - `getType()`: the message type as sent, e.g. `REQ`
 - `getSubscriptionId()`: the subscription id, if the message type has one (as sent, of any length)
-- `getEventId()`: the event id as lowercase hex, if the message has an event or event id
+- `getEventId()`: the event id, if the message has an event or event id and it is a 64-character
+  lowercase hex string, so that it can be sent back as it is (e.g. in an `OK` message)
 
 ```java
 import org.tbk.nostr.proto.json.InvalidMessageException;
