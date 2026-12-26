@@ -6,7 +6,11 @@ def protobufVersion = dependencyManagement.importedProperties['protobuf-java.ver
 
 dependencies {
     api libs.protobuf.java
-    implementation libs.protobuf.java.util
+
+    constraints {
+        // not a dependency: clients that use it get the version matching protobuf-java
+        api "com.google.protobuf:protobuf-java-util:${protobufVersion}"
+    }
 }
 
 protobuf {
