@@ -36,8 +36,6 @@ contacts {
 }
 
 allprojects {
-    // pin exact version as spring might pull in a different (potentially older) protoc runtime dependency
-    ext['protobuf-java.version'] = rootProject.libs.versions.protobuf.get()
     // pin exact version as spring manages an older jackson release than the one used by this project
     ext['jackson-bom.version'] = rootProject.libs.versions.jackson.get()
 }

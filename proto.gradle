@@ -1,5 +1,9 @@
 apply plugin: 'com.google.protobuf'
 
+// Use the version managed by spring boot for both protoc and the runtime: generated code fails to load with a
+// runtime older than the protoc that generated it, and spring boot clients get the version managed by spring boot.
+def protobufVersion = dependencyManagement.importedProperties['protobuf-java.version']
+
 sourceSets {
     main {
         proto {
@@ -13,7 +17,7 @@ sourceSets {
 configurations.configureEach {
     resolutionStrategy {
         dependencySubstitution {
-            substitute module("com.google.protobuf:protobuf-javalite") using module("com.google.protobuf:protobuf-java:${libs.versions.protobuf.get()}")
+            substitute module("com.google.protobuf:protobuf-javalite") using module("com.google.protobuf:protobuf-java:${protobufVersion}")
         }
     }
 }
@@ -24,7 +28,7 @@ dependencies {
 }
 
 protobuf {
-    protoc { artifact = libs.protoc.get().toString() }
+    protoc { artifact = "com.google.protobuf:protoc:${protobufVersion}" }
 
     plugins {
         grpc { artifact = libs.grpc.protoc.gen.java.get().toString() }

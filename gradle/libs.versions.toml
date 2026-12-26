@@ -7,7 +7,6 @@ jackson = "3.3.1"
 jazzer = "0.30.0"
 jmh = "1.37"
 nostr = "0.6.0"
-protobuf = "4.36.2"
 protobufGradle = "0.10.1"
 springBoot = "4.2.1"
 
@@ -21,9 +20,8 @@ jackson-jr-all = { module = "tools.jackson.jr:jackson-jr-all", version.ref = "ja
 nostr-core = { module = "io.github.theborakompanioni:nostr-core", version.ref = "nostr" }
 nostr-identity = { module = "io.github.theborakompanioni:nostr-identity", version.ref = "nostr" }
 protobuf-gradle-plugin = { module = "com.google.protobuf:protobuf-gradle-plugin", version.ref = "protobufGradle" }
-protobuf-java = { module = "com.google.protobuf:protobuf-java", version.ref = "protobuf" }
-protobuf-java-util = { module = "com.google.protobuf:protobuf-java-util", version.ref = "protobuf" }
-protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
+protobuf-java = { module = "com.google.protobuf:protobuf-java" }
+protobuf-java-util = { module = "com.google.protobuf:protobuf-java-util" }
 spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "springBoot" }
 
 [plugins]
