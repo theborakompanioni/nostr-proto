@@ -5,10 +5,10 @@
 biz.aQute.bnd:biz.aQute.bnd.annotation:7.1.0=e2eTestCompileClasspath,integTestCompileClasspath,testCompileClasspath
 ch.qos.logback:logback-classic:1.6.8=e2eTestCompileClasspath,e2eTestRuntimeClasspath,integTestCompileClasspath,integTestRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
 ch.qos.logback:logback-core:1.6.8=e2eTestCompileClasspath,e2eTestRuntimeClasspath,integTestCompileClasspath,integTestRuntimeClasspath,testCompileClasspath,testRuntimeClasspath
-com.github.spotbugs:spotbugs-annotations:4.10.5=compileClasspath,e2eTestCompileClasspath,integTestCompileClasspath,jmhCompileClasspath,spotbugs,testCompileClasspath
+com.github.spotbugs:spotbugs-annotations:4.10.5=spotbugs
 com.github.spotbugs:spotbugs:4.10.5=spotbugs
 com.github.stephenc.jcip:jcip-annotations:1.0-1=spotbugs
-com.google.code.findbugs:jsr305:3.0.2=checkstyle,compileClasspath,e2eTestCompileClasspath,e2eTestRuntimeClasspath,integTestCompileClasspath,integTestRuntimeClasspath,jmhCompileClasspath,jmhRuntimeClasspath,runtimeClasspath,spotbugs,testCompileClasspath,testRuntimeClasspath
+com.google.code.findbugs:jsr305:3.0.2=checkstyle,e2eTestRuntimeClasspath,integTestRuntimeClasspath,jmhRuntimeClasspath,runtimeClasspath,spotbugs,testRuntimeClasspath
 com.google.code.gson:gson:2.14.0=e2eTestRuntimeClasspath,integTestRuntimeClasspath,jmhRuntimeClasspath,runtimeClasspath,spotbugs,testRuntimeClasspath
 com.google.errorprone:error_prone_annotations:2.54.0=checkstyle,e2eTestCompileClasspath,e2eTestRuntimeClasspath,integTestCompileClasspath,integTestRuntimeClasspath,jmhRuntimeClasspath,runtimeClasspath,spotbugs,testCompileClasspath,testRuntimeClasspath
 com.google.guava:failureaccess:1.0.3=checkstyle,e2eTestRuntimeClasspath,integTestRuntimeClasspath,testRuntimeClasspath

@@ -21,11 +21,9 @@ plugins {
     alias(libs.plugins.nebula.release)
     alias(libs.plugins.nebula.lint)
     alias(libs.plugins.nebula.project)
-    alias(libs.plugins.nebula.facet)
     alias(libs.plugins.jmh) apply false
     alias(libs.plugins.jreleaser) apply false
     alias(libs.plugins.spotbugs) apply false
-    alias(libs.plugins.spring.boot) apply false
 }
 
 contacts {
@@ -65,7 +63,6 @@ allprojects {
         resolutionStrategy {
             // check for updates in modules every build
             // cacheChangingModulesFor 0, 'seconds'
-            preferProjectModules()
             // fail eagerly on version conflict (includes transitive dependencies)
             // e.g. multiple different versions of the same dependency (group and name are equal)
             failOnVersionConflict()
@@ -92,8 +89,6 @@ subprojects {
     apply plugin: 'checkstyle'
     apply plugin: 'com.github.spotbugs'
     apply plugin: 'com.netflix.nebula.project'
-    apply plugin: 'com.netflix.nebula.info'
-    apply plugin: 'com.netflix.nebula.facet'
     apply plugin: 'com.netflix.nebula.integtest-standalone'
     apply plugin: 'io.spring.dependency-management'
 
@@ -116,15 +111,11 @@ subprojects {
     }
 
     dependencies {
-        compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugs.toolVersion.get()}"
-        testCompileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugs.toolVersion.get()}"
         spotbugsPlugins rootProject.libs.findsecbugs.plugin
 
         testImplementation 'org.junit.jupiter:junit-jupiter-api'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-        testImplementation('org.springframework.boot:spring-boot-starter-test') {
-            exclude group: 'org.junit.vintage', module: 'junit-vintage-engine'
-        }
+        testImplementation 'org.springframework.boot:spring-boot-starter-test'
     }
 
     compileJava {
@@ -132,11 +123,7 @@ subprojects {
     }
 
     jar {
-        exclude('*-local.yml')
-        exclude('**/mainnet/**')
         exclude('**/*.proto')
-
-        includeEmptyDirs = false
     }
 
     sourcesJar {
@@ -239,7 +226,7 @@ subprojects {
 
     javadoc {
         failOnError = true
-        // Generated sources (protobuf/gRPC) are not documented API. Including them dominates
+        // Generated sources (protobuf) are not documented API. Including them dominates
         // javadoc runtime and produces hundreds of warnings for code no one can change anyway.
         setSource(source.filter { file -> !file.path.replace('\\', '/').contains('/build/generated/') })
     }
@@ -305,7 +292,7 @@ subprojects {
     }
 }
 
-configure(subprojects.findAll { project -> project.subprojects.isEmpty() }) {
+subprojects {
     apply from: "${project.rootDir}/publish.gradle"
 }
 
