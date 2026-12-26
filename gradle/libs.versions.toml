@@ -1,15 +1,15 @@
 [versions]
 checkstyle = "14.5.0"
-errorprone = "2.50.0"
+errorprone = "2.54.0"
 findsecbugs = "1.14.0"
-grpc = "1.85.1"
-jackson = "3.3.0"
+grpc = "1.86.0"
+jackson = "3.3.1"
 jazzer = "0.30.0"
 jmh = "1.37"
 nostr = "0.6.0"
 protobuf = "4.36.2"
 protobufGradle = "0.10.1"
-springBoot = "4.2.0"
+springBoot = "4.2.1"
 
 [libraries]
 errorprone-annotations = { module = "com.google.errorprone:error_prone_annotations", version.ref = "errorprone" }
@@ -30,7 +30,7 @@ spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gra
 jmh = { id = "me.champeau.jmh", version = "0.7.4" }
 jreleaser = { id = "org.jreleaser", version = "1.27.0" }
 nebula-facet = { id = "com.netflix.nebula.facet", version = "13.1.2" }
-nebula-lint = { id = "nebula.lint", version = "21.4.2" }
+nebula-lint = { id = "nebula.lint", version = "21.4.3" }
 nebula-project = { id = "com.netflix.nebula.project", version = "13.1.2" }
 nebula-release = { id = "nebula.release", version = "21.2.0" }
 spotbugs = { id = "com.github.spotbugs", version = "6.5.15" }
