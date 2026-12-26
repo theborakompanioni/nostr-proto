@@ -3,7 +3,6 @@ checkstyle = "14.5.0"
 errorprone = "2.54.0"
 findsecbugs = "1.14.0"
 grpc = "1.86.0"
-jackson = "3.3.1"
 jazzer = "0.30.0"
 jmh = "1.37"
 nostr = "0.6.0"
@@ -14,9 +13,9 @@ springBoot = "4.2.1"
 errorprone-annotations = { module = "com.google.errorprone:error_prone_annotations", version.ref = "errorprone" }
 findsecbugs-plugin = { module = "com.h3xstream.findsecbugs:findsecbugs-plugin", version.ref = "findsecbugs" }
 grpc-protoc-gen-java = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc" }
-jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }
-jackson-jr-all = { module = "tools.jackson.jr:jackson-jr-all", version.ref = "jackson" }
+jackson-jr-all = { module = "tools.jackson.jr:jackson-jr-all" }
 nostr-core = { module = "io.github.theborakompanioni:nostr-core", version.ref = "nostr" }
 nostr-identity = { module = "io.github.theborakompanioni:nostr-identity", version.ref = "nostr" }
 protobuf-gradle-plugin = { module = "com.google.protobuf:protobuf-gradle-plugin", version.ref = "protobufGradle" }
