@@ -48,11 +48,10 @@ allprojects {
                 'unused-exclude-by-dep'
         ]
         criticalRules = [
-                'dependency-parantheses',
-                'overridden-dependency-version',
+                'dependency-parentheses',
                 'unused-exclude-by-conf',
                 'duplicate-dependency-class',
-                'dependency-tuple-expression'
+                'dependency-tuple'
         ]
     }
 
