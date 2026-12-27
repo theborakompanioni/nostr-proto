@@ -42,7 +42,7 @@ allprojects {
         alwaysRun = false // do not automatically run - must be executed manually
         autoLintAfterFailure = false // only run lint after a successful build
         rules = [
-                // just warn because it has some false positives e.g. when excluding slf4j-log4j12 for moquette
+                // just warn because it has some false positives
                 'unused-exclude-by-dep'
         ]
         criticalRules = [
@@ -61,8 +61,6 @@ allprojects {
 
     configurations.configureEach {
         resolutionStrategy {
-            // check for updates in modules every build
-            // cacheChangingModulesFor 0, 'seconds'
             // fail eagerly on version conflict (includes transitive dependencies)
             // e.g. multiple different versions of the same dependency (group and name are equal)
             failOnVersionConflict()
@@ -229,7 +227,7 @@ subprojects {
 
     spotbugs {
         effort = Effort.MAX
-        reportLevel = Confidence.valueOf("LOW") /* `Confidence.LOW` does not work; see https://github.com/spotbugs/spotbugs-gradle-plugin/issues/972 (last check on 2025-12-28)*/
+        reportLevel = Confidence.valueOf("LOW") /* `Confidence.LOW` does not work; see https://github.com/spotbugs/spotbugs-gradle-plugin/issues/972 (last check on 2026-12-27)*/
         ignoreFailures = false
         excludeFilter = rootProject.file('./spotbugs-exclude.xml')
         reportsDir = rootProject.layout.buildDirectory.dir("reports/spotbugs/$project.name").get().asFile
