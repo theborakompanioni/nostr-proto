@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Fuzz tests for the JSON readers (`just fuzz`, see `contributing.md`)
 
+### Removed
+- Runtime dependency on `protobuf-java-util` (and with it Gson), which was not used. If you use it, e.g. for
+  `JsonFormat`, declare `com.google.protobuf:protobuf-java-util` yourself; Gradle picks the matching version
+
 ## [0.6.0] - 2026-12-09
 ### Breaking
 - Reject empty tags (`[]`) instead of silently dropping them, which changed the event id

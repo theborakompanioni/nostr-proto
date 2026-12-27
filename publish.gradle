@@ -48,8 +48,6 @@ publishing {
                     }
                 }
             }
-            sourcesJar
-            javadocJar
         }
     }
 

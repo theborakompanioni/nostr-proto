@@ -21,11 +21,9 @@ plugins {
     alias(libs.plugins.nebula.release)
     alias(libs.plugins.nebula.lint)
     alias(libs.plugins.nebula.project)
-    alias(libs.plugins.nebula.facet)
     alias(libs.plugins.jmh) apply false
     alias(libs.plugins.jreleaser) apply false
     alias(libs.plugins.spotbugs) apply false
-    alias(libs.plugins.spring.boot) apply false
 }
 
 contacts {
@@ -33,13 +31,6 @@ contacts {
         moniker 'theborakompanioni'
         github 'theborakompanioni'
     }
-}
-
-allprojects {
-    // pin exact version as spring might pull in a different (potentially older) protoc runtime dependency
-    ext['protobuf-java.version'] = rootProject.libs.versions.protobuf.get()
-    // pin exact version as spring manages an older jackson release than the one used by this project
-    ext['jackson-bom.version'] = rootProject.libs.versions.jackson.get()
 }
 
 allprojects {
@@ -51,15 +42,14 @@ allprojects {
         alwaysRun = false // do not automatically run - must be executed manually
         autoLintAfterFailure = false // only run lint after a successful build
         rules = [
-                // just warn because it has some false positives e.g. when excluding slf4j-log4j12 for moquette
+                // just warn because it has some false positives
                 'unused-exclude-by-dep'
         ]
         criticalRules = [
-                'dependency-parantheses',
-                'overridden-dependency-version',
+                'dependency-parentheses',
                 'unused-exclude-by-conf',
                 'duplicate-dependency-class',
-                'dependency-tuple-expression'
+                'dependency-tuple'
         ]
     }
 
@@ -71,9 +61,6 @@ allprojects {
 
     configurations.configureEach {
         resolutionStrategy {
-            // check for updates in modules every build
-            // cacheChangingModulesFor 0, 'seconds'
-            preferProjectModules()
             // fail eagerly on version conflict (includes transitive dependencies)
             // e.g. multiple different versions of the same dependency (group and name are equal)
             failOnVersionConflict()
@@ -100,8 +87,6 @@ subprojects {
     apply plugin: 'checkstyle'
     apply plugin: 'com.github.spotbugs'
     apply plugin: 'com.netflix.nebula.project'
-    apply plugin: 'com.netflix.nebula.info'
-    apply plugin: 'com.netflix.nebula.facet'
     apply plugin: 'com.netflix.nebula.integtest-standalone'
     apply plugin: 'io.spring.dependency-management'
 
@@ -117,22 +102,14 @@ subprojects {
         imports {
             mavenBom SpringBootPlugin.BOM_COORDINATES
         }
-        dependencies {
-            // align the version requested by guava, gson and protobuf-java-util (would fail on version conflict otherwise)
-            dependency rootProject.libs.errorprone.annotations.get().toString()
-        }
     }
 
     dependencies {
-        compileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugs.toolVersion.get()}"
-        testCompileOnly "com.github.spotbugs:spotbugs-annotations:${spotbugs.toolVersion.get()}"
         spotbugsPlugins rootProject.libs.findsecbugs.plugin
 
         testImplementation 'org.junit.jupiter:junit-jupiter-api'
         testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
-        testImplementation('org.springframework.boot:spring-boot-starter-test') {
-            exclude group: 'org.junit.vintage', module: 'junit-vintage-engine'
-        }
+        testImplementation 'org.springframework.boot:spring-boot-starter-test'
     }
 
     compileJava {
@@ -140,11 +117,7 @@ subprojects {
     }
 
     jar {
-        exclude('*-local.yml')
-        exclude('**/mainnet/**')
         exclude('**/*.proto')
-
-        includeEmptyDirs = false
     }
 
     sourcesJar {
@@ -247,14 +220,14 @@ subprojects {
 
     javadoc {
         failOnError = true
-        // Generated sources (protobuf/gRPC) are not documented API. Including them dominates
+        // Generated sources (protobuf) are not documented API. Including them dominates
         // javadoc runtime and produces hundreds of warnings for code no one can change anyway.
         setSource(source.filter { file -> !file.path.replace('\\', '/').contains('/build/generated/') })
     }
 
     spotbugs {
         effort = Effort.MAX
-        reportLevel = Confidence.valueOf("LOW") /* `Confidence.LOW` does not work; see https://github.com/spotbugs/spotbugs-gradle-plugin/issues/972 (last check on 2025-12-28)*/
+        reportLevel = Confidence.valueOf("LOW") /* `Confidence.LOW` does not work; see https://github.com/spotbugs/spotbugs-gradle-plugin/issues/972 (last check on 2026-12-27)*/
         ignoreFailures = false
         excludeFilter = rootProject.file('./spotbugs-exclude.xml')
         reportsDir = rootProject.layout.buildDirectory.dir("reports/spotbugs/$project.name").get().asFile
@@ -313,7 +286,7 @@ subprojects {
     }
 }
 
-configure(subprojects.findAll { project -> project.subprojects.isEmpty() }) {
+subprojects {
     apply from: "${project.rootDir}/publish.gradle"
 }
 
