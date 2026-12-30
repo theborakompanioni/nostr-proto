@@ -54,7 +54,7 @@ Deploy a release (notice param `signing.password`):
     jreleaserDeploy
 ```
 
-Add `--dryrun` to `jreleaserDeploy` to verify everything without uploading anything.
+Add `--dryrun` to `jreleaserDeploy` to check a deployment without uploading anything (missing signatures are not detected).
 
 In your local `~/.jreleaser/config.properties` you need
 ```properties

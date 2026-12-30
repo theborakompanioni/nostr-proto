@@ -7,8 +7,6 @@ apply plugin: 'com.netflix.nebula.publish-verification'
 // configured by 'signing.keyId', 'signing.secretKeyRingFile' and 'signing.password'.
 // If 'signingKey' holds a signing subkey (exported with `gpg --export-secret-subkeys`), its id must be passed
 // as 'signingKeyId' (e.g. ORG_GRADLE_PROJECT_signingKeyId), otherwise gradle cannot find the secret key.
-// Resolve the flag at configuration time: accessing `project` from an `onlyIf` predicate
-// breaks the configuration cache.
 // Blank values count as absent: GitHub passes unset secrets as empty strings.
 def nonBlankProperty = { String name -> (findProperty(name) as String)?.trim() ?: null }
 def inMemorySigningKey = nonBlankProperty('signingKey')
@@ -25,14 +23,13 @@ signing {
 
 tasks.withType(Sign).configureEach {
     onlyIf { signingEnabled }
+    // never store signing keys in a configuration cache entry
+    notCompatibleWithConfigurationCache('signing credentials must not be stored in the configuration cache')
 }
 
-// The nebula publish-verification plugin captures project state in pom generation.
-// Publishing is an explicit, infrequent operation, so opt out of the configuration cache for it.
-// Gradle still reports every captured object as a problem, so the just recipes and the deploy workflow
-// pass --no-configuration-cache to keep the output readable.
-tasks.withType(org.gradle.api.publish.maven.tasks.GenerateMavenPom).configureEach {
-    notCompatibleWithConfigurationCache('nebula publish-verification plugin is not configuration-cache compatible')
+tasks.withType(GenerateMavenPom).configureEach {
+    // the nebula maven-publish plugin captures the project and its configurations in the pom
+    notCompatibleWithConfigurationCache('nebula maven-publish plugin is not compatible with the configuration cache')
 }
 
 publishing {
@@ -48,14 +45,16 @@ publishing {
                     }
                 }
             }
+            sourcesJar
+            javadocJar
         }
     }
 
     repositories {
         maven {
-            // creates a task `publishNebulaPublicationToStagingDeployRepository`
-            it.name = 'StagingDeploy'
-            // shared by all modules, so `jreleaserDeploy` uploads them as a single deployment
+            // creates task 'publishNebulaPublicationToStagingDeployRepository'
+            // all modules publish to the same staging repository, which is deployed with jreleaser (see deploy.gradle)
+            name = 'StagingDeploy'
             url = rootProject.layout.buildDirectory.dir('staging-deploy')
         }
     }

@@ -1,7 +1,11 @@
+def projectDescription = 'Protobuf definitions of nostr messages with JSON serialization.'
+def projectHomepage = 'https://github.com/theborakompanioni/nostr-proto'
+def projectInceptionYear = '2025'
+
 // Deploys all published modules with JReleaser, see deploy.md
 //
-// All modules publish to a single staging repository in the root project's build directory
-// (task 'publishNebulaPublicationToStagingDeployRepository'), which is deployed in one go:
+// Applied to the root project only: all modules publish to a single staging repository in the root project's build
+// directory (task 'publishNebulaPublicationToStagingDeployRepository', see publish.gradle), which is deployed in one go:
 // - release versions: one deployment to the Central Portal, which must be published manually in the Portal
 // - snapshot versions: uploaded to the Central Portal snapshot repository
 apply plugin: 'org.jreleaser'
@@ -10,10 +14,19 @@ def stagingDeployDir = layout.buildDirectory.dir('staging-deploy').get().asFile
 
 // make 'clean' remove staged artifacts and jreleaser output of previous runs,
 // otherwise they would be deployed again (e.g. snapshots along with a release)
-// (registered as targets instead of in a 'doLast' closure, which breaks the configuration cache)
-tasks.named('clean', Delete).configure {
+def cleanStagingDeploy = tasks.register('cleanStagingDeploy', Delete) {
     delete stagingDeployDir
     delete layout.buildDirectory.dir('jreleaser')
+}
+tasks.named('clean').configure {
+    dependsOn cleanStagingDeploy
+}
+
+// deploy only after all modules are staged: the order of tasks on the command line is not enforced in parallel builds
+tasks.named('jreleaserDeploy').configure {
+    mustRunAfter(subprojects.collect { module ->
+        module.tasks.matching { it.name.endsWith('PublicationToStagingDeployRepository') }
+    })
 }
 
 jreleaser {
@@ -21,12 +34,12 @@ jreleaser {
     strict = true
 
     project {
-        description = 'Protobuf definitions of nostr messages with JSON serialization.'
+        description = projectDescription
         links {
-            homepage = 'https://github.com/theborakompanioni/nostr-proto'
+            homepage = projectHomepage
         }
         license = 'Apache-2.0'
-        inceptionYear = '2025'
+        inceptionYear = projectInceptionYear
         authors = ['theborakompanioni']
     }
 
@@ -69,4 +82,9 @@ jreleaser {
             }
         }
     }
+}
+
+// jreleaser reads credentials from the environment: never store them in a configuration cache entry
+tasks.matching { it.name.startsWith('jreleaser') }.configureEach {
+    notCompatibleWithConfigurationCache('deployment credentials must not be stored in the configuration cache')
 }
