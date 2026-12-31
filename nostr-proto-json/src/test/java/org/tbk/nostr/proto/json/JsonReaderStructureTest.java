@@ -6,6 +6,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.tbk.nostr.proto.*;
 
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -318,7 +319,7 @@ class JsonReaderStructureTest {
     @ValueSource(strings = {"uppercase", "short", "long", "number"})
     void itShouldNotExposeNonCanonicalEventIds(String kind) {
         String id = switch (kind) {
-            case "uppercase" -> "\"" + EVENT_ID.toUpperCase() + "\"";
+            case "uppercase" -> "\"" + EVENT_ID.toUpperCase(Locale.ROOT) + "\"";
             case "short" -> "\"ab\"";
             case "long" -> "\"" + EVENT_ID + "00\"";
             default -> "1";

@@ -5,6 +5,7 @@ jazzer = "0.30.0"
 jmh = "1.37"
 nostr = "0.6.0"
 protobufGradle = "0.10.1"
+spotbugs = "4.10.5"
 springBoot = "4.2.1"
 
 [libraries]
@@ -17,6 +18,7 @@ nostr-core = { module = "io.github.theborakompanioni:nostr-core", version.ref = 
 nostr-identity = { module = "io.github.theborakompanioni:nostr-identity", version.ref = "nostr" }
 protobuf-gradle-plugin = { module = "com.google.protobuf:protobuf-gradle-plugin", version.ref = "protobufGradle" }
 protobuf-java = { module = "com.google.protobuf:protobuf-java" }
+spotbugs-annotations = { module = "com.github.spotbugs:spotbugs-annotations", version.ref = "spotbugs" }
 spring-boot-gradle-plugin = { module = "org.springframework.boot:spring-boot-gradle-plugin", version.ref = "springBoot" }
 
 [plugins]

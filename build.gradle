@@ -226,6 +226,7 @@ subprojects {
     }
 
     spotbugs {
+        toolVersion = rootProject.libs.versions.spotbugs.get()
         effort = Effort.MAX
         reportLevel = Confidence.valueOf("LOW") /* `Confidence.LOW` does not work; see https://github.com/spotbugs/spotbugs-gradle-plugin/issues/972 (last check on 2026-12-27)*/
         ignoreFailures = false
@@ -238,6 +239,8 @@ subprojects {
     def spotbugsAllSourceSets = providers.gradleProperty('spotbugsAllSourceSets').isPresent()
 
     tasks.withType(SpotBugsTask).configureEach {
+        // each task forks a short-lived jvm: with many running in parallel, their JIT and GC threads compete for the cpu
+        jvmArgs = ['-XX:TieredStopAtLevel=1', '-XX:+UseSerialGC']
         reports {
             html.required = true
             xml.required = false

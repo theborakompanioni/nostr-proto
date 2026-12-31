@@ -3,6 +3,7 @@ package org.tbk.nostr.proto.json;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Modifier;
+import java.util.Locale;
 import java.util.Optional;
 
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -52,7 +53,7 @@ class InvalidMessageExceptionTest {
 
     @Test
     void itShouldOnlyExposeEventIdsThatCanBeSentBack() {
-        for (String eventId : new String[]{"ab", ID.toUpperCase(), ID + "00", "zz".repeat(32), ""}) {
+        for (String eventId : new String[]{"ab", ID.toUpperCase(Locale.ROOT), ID + "00", "zz".repeat(32), ""}) {
             assertThat(eventId, new InvalidMessageException("message", "EVENT", null, eventId, null).getEventId(), is(Optional.empty()));
             assertThat(eventId, new InvalidMessageException("message").withContext("EVENT", null, eventId).getEventId(), is(Optional.empty()));
         }
