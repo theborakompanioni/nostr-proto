@@ -1,5 +1,5 @@
 [versions]
-checkstyle = "14.5.0"
+checkstyle = "14.6.0"
 findsecbugs = "1.14.0"
 jazzer = "0.30.0"
 jmh = "1.37"
@@ -8,6 +8,7 @@ protobufGradle = "0.10.1"
 springBoot = "4.2.1"
 
 [libraries]
+checkstyle = { module = "com.puppycrawl.tools:checkstyle", version.ref = "checkstyle" }
 findsecbugs-plugin = { module = "com.h3xstream.findsecbugs:findsecbugs-plugin", version.ref = "findsecbugs" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }
