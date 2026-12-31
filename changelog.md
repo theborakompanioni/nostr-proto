@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Fuzz tests for the JSON readers (`just fuzz`, see `contributing.md`)
 
+### Changed
+- Downgrade Jackson from v3.3.0 to v3.1.9, the version managed by Spring Boot
+
 ### Removed
 - Runtime dependency on `protobuf-java-util` (and with it Gson), which was not used. If you use it, e.g. for
   `JsonFormat`, declare `com.google.protobuf:protobuf-java-util` yourself; Gradle picks the matching version
