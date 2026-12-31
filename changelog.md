@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.7.0] - 2026-12-31
 ### Breaking
 - Read hex only in lowercase, as NIP-01 requires (e.g. `"AB"` is rejected): ids, pubkeys and signatures of events,
   `ids` and `authors` of filters, the event id of `OK` messages and the `hll` of `COUNT` messages
@@ -104,7 +106,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Initial release
 
-[Unreleased]: https://github.com/theborakompanioni/nostr-proto/compare/0.6.0...HEAD
+[Unreleased]: https://github.com/theborakompanioni/nostr-proto/compare/0.7.0...HEAD
+[0.7.0]: https://github.com/theborakompanioni/nostr-proto/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/theborakompanioni/nostr-proto/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/theborakompanioni/nostr-proto/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/theborakompanioni/nostr-proto/compare/0.3.0...0.4.0
